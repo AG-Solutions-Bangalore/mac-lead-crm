@@ -386,12 +386,8 @@ export function AddLeadsPage() {
                       className="flex items-center justify-between gap-2 rounded-box border border-base-300 bg-base-100 p-3"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <div className="avatar placeholder shrink-0">
-                          <div className="w-8 rounded-full bg-primary/20 text-xs font-semibold text-primary">
-                            <span>
-                              {(lead.full_name || 'L').charAt(0).toUpperCase()}
-                            </span>
-                          </div>
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-xs font-semibold text-primary">
+                          {(lead.full_name || 'L').charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold">

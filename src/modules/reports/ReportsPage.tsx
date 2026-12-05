@@ -7,8 +7,17 @@ import {
   getPlatformBadgeClass,
   getStatusStyle,
 } from '@/lib/status-config'
-import { useLeadReportMutation } from '@/modules/leads/hooks/useLeads'
-import { LEAD_STATUSES, type LeadRecord, type LeadStatus } from '@/types/lead'
+import {
+  useActiveSourcesQuery,
+  useLeadReportMutation,
+} from '@/modules/leads/hooks/useLeads'
+import { resolveSourceName } from '@/modules/leads/lib/lead-summary'
+import {
+  LEAD_STATUSES,
+  type ActiveSource,
+  type LeadRecord,
+  type LeadStatus,
+} from '@/types/lead'
 
 function getDefaultFromDate(): string {
   const d = new Date()
@@ -20,7 +29,12 @@ function getTodayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-function downloadCsv(rows: LeadRecord[], fromDate: string, toDate: string) {
+function downloadCsv(
+  rows: LeadRecord[],
+  sources: ActiveSource[],
+  fromDate: string,
+  toDate: string,
+) {
   const headers = [
     'ID',
     'Full Name',
@@ -48,7 +62,7 @@ function downloadCsv(rows: LeadRecord[], fromDate: string, toDate: string) {
         r.email ?? '',
         r.city ?? '',
         r.platform ?? '',
-        r.source_name ?? r.source_id,
+        resolveSourceName(r, sources),
         r.start_your_project ?? '',
         r.lead_date,
         r.status,
@@ -74,6 +88,7 @@ export function ReportsPage() {
   const [status, setStatus] = useState<LeadStatus | ''>('')
   const [reportRows, setReportRows] = useState<LeadRecord[]>([])
 
+  const { data: sources = [] } = useActiveSourcesQuery()
   const reportMutation = useLeadReportMutation()
 
   const runReport = async (
@@ -120,7 +135,7 @@ export function ReportsPage() {
           <button
             type="button"
             disabled={reportRows.length === 0}
-            onClick={() => downloadCsv(reportRows, fromDate, toDate)}
+            onClick={() => downloadCsv(reportRows, sources, fromDate, toDate)}
             className="btn btn-outline btn-sm"
           >
             <Download className="size-4" />
@@ -262,7 +277,7 @@ export function ReportsPage() {
                       )}
                     </td>
                     <td className="text-xs">
-                      {lead.source_name || lead.source_id}
+                      {resolveSourceName(lead, sources)}
                     </td>
                     <td className="text-xs opacity-75">
                       {formatProjectTimeline(lead.start_your_project)}

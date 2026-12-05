@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
 import {
   formatProjectTimeline,
@@ -25,6 +26,7 @@ import {
   useDeleteLeadMutation,
   useLeadsQuery,
 } from './hooks/useLeads'
+import { resolveSourceName } from './lib/lead-summary'
 
 const EMPTY_LEADS: LeadRecord[] = []
 
@@ -40,6 +42,10 @@ export function AllLeadsPage() {
     id: string | number | null
     mode: 'view' | 'edit'
   }>({ id: null, mode: 'view' })
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string | number
+    name: string
+  } | null>(null)
 
   useEffect(() => {
     const q = searchParams.get('q') ?? ''
@@ -68,17 +74,6 @@ export function AllLeadsPage() {
   const { data: sources = [] } = useActiveSourcesQuery()
   const deleteMutation = useDeleteLeadMutation()
 
-  const sourceMap = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const s of sources) {
-      map.set(
-        String(s.id),
-        s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`,
-      )
-    }
-    return map
-  }, [sources])
-
   const counts = useMemo(
     () => ({
       All: dashboard?.all_count ?? totalLeads,
@@ -93,11 +88,16 @@ export function AllLeadsPage() {
 
   const paginatedLeads = leads
 
-  const handleDelete = async (id: string | number, name: string) => {
-    if (!window.confirm(`Delete lead "${name}"?`)) return
+  const handleDelete = (id: string | number, name: string) => {
+    setDeleteTarget({ id, name })
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
     try {
-      await deleteMutation.mutateAsync(id)
+      await deleteMutation.mutateAsync(deleteTarget.id)
       toast.success('Lead deleted.')
+      setDeleteTarget(null)
     } catch {
       toast.error('Failed to delete lead.')
     }
@@ -252,10 +252,7 @@ export function AllLeadsPage() {
               <div className="divide-y divide-base-300 md:hidden">
                 {paginatedLeads.map((lead, idx) => {
                   const slNo = (leadsData?.from ?? 1) + idx
-                  const sourceLabel =
-                    lead.source_name ||
-                    sourceMap.get(String(lead.source_id)) ||
-                    lead.source_id
+                  const sourceLabel = resolveSourceName(lead, sources)
                   return (
                     <div key={String(lead.id)} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
@@ -398,9 +395,7 @@ export function AllLeadsPage() {
                             {formatProjectTimeline(lead.start_your_project)}
                           </td>
                           <td className="text-xs font-medium whitespace-nowrap">
-                            {lead.source_name ||
-                              sourceMap.get(String(lead.source_id)) ||
-                              lead.source_id}
+                            {resolveSourceName(lead, sources)}
                           </td>
                           <td className="text-xs whitespace-nowrap opacity-70">
                             {lead.lead_date || '—'}
@@ -471,6 +466,16 @@ export function AllLeadsPage() {
         leadId={dialogState.id}
         initialMode={dialogState.mode}
         onClose={() => setDialogState({ id: null, mode: 'view' })}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Lead"
+        description={`Are you sure you want to delete "${deleteTarget?.name ?? 'this lead'}"? This action cannot be undone.`}
+        confirmLabel="Delete Lead"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   )

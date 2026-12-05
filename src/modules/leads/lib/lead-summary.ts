@@ -1,4 +1,13 @@
-import type { LeadRecord } from '@/types/lead'
+import type { ActiveSource, LeadRecord } from '@/types/lead'
+
+export function resolveSourceName(
+  lead: Pick<LeadRecord, 'source_id' | 'source_name'>,
+  sources: ActiveSource[] = [],
+): string {
+  if (lead.source_name) return lead.source_name
+  const match = sources.find((s) => String(s.id) === String(lead.source_id))
+  return match?.source_name ?? match?.name ?? match?.title ?? '—'
+}
 
 export interface LeadStatusCounts {
   All: number

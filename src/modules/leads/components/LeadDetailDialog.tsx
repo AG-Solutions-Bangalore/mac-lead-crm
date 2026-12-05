@@ -3,7 +3,12 @@ import { Mail, MapPin, Phone } from 'lucide-react'
 import { toast } from 'sonner'
 import { getStatusStyle } from '@/lib/status-config'
 import { LEAD_STATUSES, type LeadStatus } from '@/types/lead'
-import { useLeadDetailQuery, useUpdateLeadMutation } from '../hooks/useLeads'
+import {
+  useActiveSourcesQuery,
+  useLeadDetailQuery,
+  useUpdateLeadMutation,
+} from '../hooks/useLeads'
+import { resolveSourceName } from '../lib/lead-summary'
 
 interface LeadDetailDialogProps {
   leadId: string | number | null
@@ -17,6 +22,7 @@ export function LeadDetailDialog({
   onClose,
 }: LeadDetailDialogProps) {
   const { data: lead, isLoading } = useLeadDetailQuery(leadId)
+  const { data: sources = [] } = useActiveSourcesQuery()
   const updateMutation = useUpdateLeadMutation()
 
   const [isEditing, setIsEditing] = useState(initialMode === 'edit')
@@ -96,8 +102,10 @@ export function LeadDetailDialog({
                 <span className="font-medium">{lead.platform || '—'}</span>
               </div>
               <div>
-                <span className="opacity-60">Source ID: </span>
-                <span className="font-medium">{lead.source_id || '—'}</span>
+                <span className="opacity-60">Source: </span>
+                <span className="font-medium">
+                  {resolveSourceName(lead, sources)}
+                </span>
               </div>
               <div>
                 <span className="opacity-60">Start Project: </span>
@@ -160,7 +168,13 @@ export function LeadDetailDialog({
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    onClick={() => setIsEditing(false)}
+                    onClick={() => {
+                      if (initialMode === 'edit') {
+                        onClose()
+                      } else {
+                        setIsEditing(false)
+                      }
+                    }}
                   >
                     Cancel
                   </button>

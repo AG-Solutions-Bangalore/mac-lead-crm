@@ -94,7 +94,7 @@
 /* Global rule: always use crisp white text when background is primary (purple) */
 .bg-primary,
 .btn-primary,
-.badge-primary,
+.badge-primary:not(.badge-soft),
 .tab-active.bg-primary {
   color: #ffffff;
 }
