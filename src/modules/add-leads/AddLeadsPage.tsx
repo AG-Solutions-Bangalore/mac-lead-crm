@@ -38,7 +38,7 @@ export function AddLeadsPage() {
   const activeTab = searchParams.get('tab') === 'bulk' ? 'bulk' : 'manual'
 
   const { data: sources = [] } = useActiveSourcesQuery()
-  const { data: leadsData } = useLeadsQuery(1)
+  const { data: leadsData } = useLeadsQuery({ page: 1 })
   const leads = leadsData?.items ?? []
   const createLeadMutation = useCreateLeadMutation()
   const deleteMutation = useDeleteLeadMutation()

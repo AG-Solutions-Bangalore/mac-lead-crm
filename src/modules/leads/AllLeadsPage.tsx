@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Filter,
   Mail,
@@ -21,30 +21,52 @@ import { LeadDetailDialog } from './components/LeadDetailDialog'
 import { LeadStatusSelect } from './components/LeadStatusSelect'
 import {
   useActiveSourcesQuery,
+  useDashboardQuery,
   useDeleteLeadMutation,
   useLeadsQuery,
 } from './hooks/useLeads'
-import { summarizeLeadStatuses } from './lib/lead-summary'
 
 const EMPTY_LEADS: LeadRecord[] = []
 
 export function AllLeadsPage() {
   const [searchParams] = useSearchParams()
+  const initialQuery = searchParams.get('q') ?? ''
   const [page, setPage] = useState(1)
-  const { data: leadsData, isLoading } = useLeadsQuery(page)
-  const leads = leadsData?.items ?? EMPTY_LEADS
-  const totalLeads = leadsData?.total ?? leads.length
-  const lastPage = leadsData?.lastPage ?? 1
-  const { data: sources = [] } = useActiveSourcesQuery()
-  const deleteMutation = useDeleteLeadMutation()
-
-  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
+  const [search, setSearch] = useState(initialQuery)
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery)
   const [sourceFilter, setSourceFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [dialogState, setDialogState] = useState<{
     id: string | number | null
     mode: 'view' | 'edit'
   }>({ id: null, mode: 'view' })
+
+  useEffect(() => {
+    const q = searchParams.get('q') ?? ''
+    setSearch(q)
+    setDebouncedSearch(q)
+    setPage(1)
+  }, [searchParams])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const { data: dashboard } = useDashboardQuery()
+  const { data: leadsData, isLoading, isFetching } = useLeadsQuery({
+    page,
+    search: debouncedSearch,
+    source_id: sourceFilter,
+    status: statusFilter,
+  })
+  const leads = leadsData?.items ?? EMPTY_LEADS
+  const totalLeads = leadsData?.total ?? leads.length
+  const lastPage = leadsData?.lastPage ?? 1
+  const { data: sources = [] } = useActiveSourcesQuery()
+  const deleteMutation = useDeleteLeadMutation()
 
   const sourceMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -57,35 +79,19 @@ export function AllLeadsPage() {
     return map
   }, [sources])
 
-  const counts = useMemo(() => {
-    const summary = summarizeLeadStatuses(leads)
-    return { ...summary, All: totalLeads }
-  }, [leads, totalLeads])
+  const counts = useMemo(
+    () => ({
+      All: dashboard?.all_count ?? totalLeads,
+      Pending: dashboard?.pending_count ?? 0,
+      Ongoing: dashboard?.ongoing_count ?? 0,
+      Approved: dashboard?.approved_count ?? 0,
+      Completed: dashboard?.completed_count ?? 0,
+      Cancel: dashboard?.cancel_count ?? 0,
+    }),
+    [dashboard, totalLeads],
+  )
 
-  const hasClientFilter =
-    Boolean(search.trim()) || sourceFilter !== 'all' || statusFilter !== 'all'
-
-  const filteredLeads = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return leads.filter((lead) => {
-      if (sourceFilter !== 'all' && String(lead.source_id) !== sourceFilter) {
-        return false
-      }
-      if (statusFilter !== 'all' && lead.status !== statusFilter) {
-        return false
-      }
-      if (!q) return true
-      return (
-        lead.full_name?.toLowerCase().includes(q) ||
-        lead.phone_number?.toLowerCase().includes(q) ||
-        lead.email?.toLowerCase().includes(q) ||
-        lead.city?.toLowerCase().includes(q) ||
-        String(lead.id).toLowerCase().includes(q)
-      )
-    })
-  }, [leads, search, sourceFilter, statusFilter])
-
-  const paginatedLeads = filteredLeads
+  const paginatedLeads = leads
 
   const handleDelete = async (id: string | number, name: string) => {
     if (!window.confirm(`Delete lead "${name}"?`)) return
@@ -99,6 +105,7 @@ export function AllLeadsPage() {
 
   const handleResetFilters = () => {
     setSearch('')
+    setDebouncedSearch('')
     setSourceFilter('all')
     setStatusFilter('all')
     setPage(1)
@@ -124,12 +131,13 @@ export function AllLeadsPage() {
       />
 
       {/* Status Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: 'All Leads', count: counts.All, status: 'all', text: 'text-primary' },
           { label: 'Pending', count: counts.Pending, status: 'Pending', text: getStatusStyle('Pending').text },
           { label: 'Ongoing', count: counts.Ongoing, status: 'Ongoing', text: getStatusStyle('Ongoing').text },
           { label: 'Approved', count: counts.Approved, status: 'Approved', text: getStatusStyle('Approved').text },
+          { label: 'Completed', count: counts.Completed, status: 'Completed', text: getStatusStyle('Completed').text },
           { label: 'Cancel', count: counts.Cancel, status: 'Cancel', text: getStatusStyle('Cancel').text },
         ].map((item) => (
           <button
@@ -220,10 +228,13 @@ export function AllLeadsPage() {
 
       {/* Leads Table */}
       <div className="card min-w-0 overflow-hidden border border-base-300 bg-base-200 shadow-sm">
-        <div className="border-b border-base-300 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-base-300 px-5 py-3.5">
           <h2 className="text-base font-bold">
-            Leads List ({filteredLeads.length})
+            Leads List ({totalLeads})
           </h2>
+          {isFetching && !isLoading ? (
+            <span className="loading loading-spinner loading-xs text-primary" />
+          ) : null}
         </div>
 
         <div className="min-w-0">
@@ -428,9 +439,8 @@ export function AllLeadsPage() {
         {totalLeads > 0 ? (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-base-300 px-4 py-3 text-xs sm:flex-row">
             <span className="opacity-70">
-              {hasClientFilter
-                ? `Showing ${filteredLeads.length} filtered leads on page ${page}`
-                : `Showing ${leadsData?.from ?? 1} – ${leadsData?.to ?? paginatedLeads.length} of ${totalLeads} leads`}
+              Showing {leadsData?.from ?? 1} –{' '}
+              {leadsData?.to ?? paginatedLeads.length} of {totalLeads} leads
             </span>
             <div className="join">
               <button

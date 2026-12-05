@@ -16,11 +16,13 @@ import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
 const EMPTY_LEADS: LeadRecord[] = []
 
 export function DashboardPage() {
-  const { data: dashboard } = useDashboardQuery()
-  const { data: leadsData, isLoading } = useLeadsQuery(1)
-  const leads = leadsData?.items ?? EMPTY_LEADS
-
   const [activeStatus, setActiveStatus] = useState('All')
+  const { data: dashboard } = useDashboardQuery()
+  const { data: leadsData, isLoading } = useLeadsQuery({
+    page: 1,
+    status: activeStatus === 'All' ? undefined : activeStatus,
+  })
+  const leads = leadsData?.items ?? EMPTY_LEADS
   const [dialogState, setDialogState] = useState<{
     id: string | number | null
     mode: 'view' | 'edit'
@@ -40,13 +42,7 @@ export function DashboardPage() {
 
   const platformBreakdown = useMemo(() => getTopPlatforms(leads, 5), [leads])
 
-  const visibleLeads = useMemo(() => {
-    const filtered =
-      activeStatus === 'All'
-        ? leads
-        : leads.filter((l) => l.status === activeStatus)
-    return filtered.slice(0, 8)
-  }, [leads, activeStatus])
+  const visibleLeads = useMemo(() => leads.slice(0, 8), [leads])
 
   const totalForPct = Math.max(1, counts.All)
   const graphRows = dashboard?.graph1 ?? []

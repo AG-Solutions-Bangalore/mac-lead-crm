@@ -9,6 +9,13 @@ import type {
   UpdateLeadPayload,
 } from '@/types/lead'
 
+export interface LeadsQueryParams {
+  page?: number
+  search?: string
+  source_id?: string
+  status?: string
+}
+
 export interface PaginatedLeadsResponse {
   items: LeadRecord[]
   currentPage: number
@@ -110,8 +117,22 @@ export const leadApi = {
     return extractArray<ActiveSource>(res.data, ['data', 'sources', 'activeSources'])
   },
 
-  getLeads: async (page = 1): Promise<PaginatedLeadsResponse> => {
-    const res = await apiClient.get('/lead-data', { params: { page } })
+  getLeads: async (
+    params: LeadsQueryParams = {},
+  ): Promise<PaginatedLeadsResponse> => {
+    const query: Record<string, string | number> = {
+      page: params.page ?? 1,
+    }
+    if (params.search?.trim()) {
+      query.search = params.search.trim()
+    }
+    if (params.source_id && params.source_id !== 'all') {
+      query.source_id = params.source_id
+    }
+    if (params.status && params.status !== 'all') {
+      query.status = params.status
+    }
+    const res = await apiClient.get('/lead-data', { params: query })
     return extractPaginatedLeads(res.data)
   },
 

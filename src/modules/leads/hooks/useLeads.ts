@@ -1,16 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import type {
   CreateLeadPayload,
   LeadReportPayload,
   LeadStatus,
   UpdateLeadPayload,
 } from '@/types/lead'
-import { leadApi } from '../api/leadApi'
+import { leadApi, type LeadsQueryParams } from '../api/leadApi'
 
 export const LEAD_QUERY_KEYS = {
   all: ['leads'] as const,
   dashboard: ['leads', 'dashboard'] as const,
-  page: (page: number) => ['leads', 'page', page] as const,
+  list: (params: LeadsQueryParams) => ['leads', 'list', params] as const,
   detail: (id: string | number) => ['leads', String(id)] as const,
   sources: ['activeSources'] as const,
 }
@@ -36,10 +41,21 @@ export function useActiveSourcesQuery() {
   })
 }
 
-export function useLeadsQuery(page = 1) {
+export function useLeadsQuery(params: LeadsQueryParams = {}) {
+  const normalized: LeadsQueryParams = {
+    page: params.page ?? 1,
+    search: params.search?.trim() || undefined,
+    source_id:
+      params.source_id && params.source_id !== 'all'
+        ? params.source_id
+        : undefined,
+    status:
+      params.status && params.status !== 'all' ? params.status : undefined,
+  }
   return useQuery({
-    queryKey: LEAD_QUERY_KEYS.page(page),
-    queryFn: () => leadApi.getLeads(page),
+    queryKey: LEAD_QUERY_KEYS.list(normalized),
+    queryFn: () => leadApi.getLeads(normalized),
+    placeholderData: keepPreviousData,
   })
 }
 
