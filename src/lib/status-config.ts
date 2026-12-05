@@ -1,7 +1,5 @@
-import type { LeadPriority, LeadSource, LeadStatus } from '@/types/lead'
-
 export const LEAD_STATUS_STYLES: Record<
-  LeadStatus,
+  string,
   { badge: string; card: string; text: string; dot: string }
 > = {
   Pending: {
@@ -28,6 +26,12 @@ export const LEAD_STATUS_STYLES: Record<
     text: 'text-status-completed',
     dot: 'bg-status-completed',
   },
+  Cancel: {
+    badge: 'bg-status-canceled-bg text-status-canceled',
+    card: 'bg-status-canceled-card',
+    text: 'text-status-canceled',
+    dot: 'bg-status-canceled',
+  },
   Canceled: {
     badge: 'bg-status-canceled-bg text-status-canceled',
     card: 'bg-status-canceled-card',
@@ -36,15 +40,25 @@ export const LEAD_STATUS_STYLES: Record<
   },
 }
 
-export const LEAD_PRIORITY_STYLES: Record<LeadPriority, string> = {
-  High: 'bg-priority-high-bg text-priority-high',
-  Medium: 'bg-priority-medium-bg text-priority-medium',
-  Low: 'bg-priority-low-bg text-priority-low',
+export function getStatusStyle(status?: string) {
+  return (
+    LEAD_STATUS_STYLES[status ?? 'Pending'] ?? LEAD_STATUS_STYLES.Pending
+  )
 }
 
-export const LEAD_SOURCE_STYLES: Record<LeadSource, string> = {
-  Website: 'bg-source-website-bg text-source-website',
-  Referral: 'bg-source-referral-bg text-source-referral',
-  Campaign: 'bg-source-campaign-bg text-source-campaign',
-  'Social Media': 'bg-source-social-bg text-source-social',
+export function getPlatformBadgeClass(platform?: string): string {
+  const key = (platform ?? '').toLowerCase()
+  if (key.includes('website') || key.includes('web')) {
+    return 'bg-source-website-bg text-source-website'
+  }
+  if (key.includes('referral')) {
+    return 'bg-source-referral-bg text-source-referral'
+  }
+  if (key.includes('campaign') || key.includes('ad')) {
+    return 'bg-source-campaign-bg text-source-campaign'
+  }
+  if (key.includes('social') || key.includes('insta') || key.includes('fb')) {
+    return 'bg-source-social-bg text-source-social'
+  }
+  return 'bg-brand-soft text-primary'
 }

@@ -1,14 +1,17 @@
+import { useState } from 'react'
 import {
   BarChart3,
   Bell,
   ChevronDown,
   Home,
+  KeyRound,
+  LogOut,
   PlusSquare,
   Search,
   Settings,
   Users,
 } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { ChangePasswordDialog, useAuth } from '@/modules/auth'
 
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', icon: Home, end: true },
@@ -31,25 +35,40 @@ const NAV_ITEMS = [
 ]
 
 export function AppLayout() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [changePwdOpen, setChangePwdOpen] = useState(false)
+
+  const displayName = user?.name || user?.username || 'Admin'
+  const initials = displayName
+    .split(' ')
+    .map((part) => part.charAt(0))
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       {/* Sidebar */}
       <aside className="bg-sidebar-gradient hidden w-60 shrink-0 flex-col justify-between text-sidebar-foreground lg:flex">
         <div>
-          {/* Brand Logo */}
           <div className="flex items-center gap-3 px-5 py-5">
             <div className="flex size-9 items-center justify-center rounded-lg bg-white text-primary shadow-sm">
-              <span className="text-base font-extrabold tracking-tight">LM</span>
+              <span className="text-base font-extrabold tracking-tight">ML</span>
             </div>
             <div className="leading-tight">
-              <p className="text-sm font-bold text-white">LeadManager</p>
+              <p className="text-sm font-bold text-white">Mac Lead</p>
               <p className="text-[11px] font-medium tracking-wider text-sidebar-muted uppercase">
                 CRM
               </p>
             </div>
           </div>
 
-          {/* Navigation */}
           <nav className="mt-2 space-y-1 px-3" aria-label="Main navigation">
             {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
               <NavLink
@@ -73,13 +92,12 @@ export function AppLayout() {
         </div>
 
         <div className="border-t border-sidebar-border px-5 py-4 text-xs text-sidebar-muted">
-          LeadManager CRM v1.0
+          Mac Lead CRM v1.0
         </div>
       </aside>
 
       {/* Main Content Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar */}
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
           <div className="relative w-full max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -115,24 +133,36 @@ export function AppLayout() {
               >
                 <Avatar className="size-8">
                   <AvatarFallback className="bg-brand-gradient text-xs font-semibold text-white">
-                    JH
+                    {initials || 'ML'}
                   </AvatarFallback>
                 </Avatar>
                 <div className="hidden text-left leading-tight sm:block">
                   <p className="text-sm font-semibold text-foreground">
-                    Jayasurya H
+                    {displayName}
                   </p>
-                  <p className="text-xs text-muted-foreground">Admin</p>
+                  <p className="text-xs text-muted-foreground">
+                    {user?.email || 'CRM User'}
+                  </p>
                 </div>
                 <ChevronDown className="size-4 text-muted-foreground" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuLabel>My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>Profile</DropdownMenuItem>
-                <DropdownMenuItem>Settings</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setChangePwdOpen(true)}>
+                  <KeyRound className="mr-2 size-4" />
+                  Change Password
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/settings')}>
+                  <Settings className="mr-2 size-4" />
+                  Settings
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive">
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="text-destructive"
+                >
+                  <LogOut className="mr-2 size-4" />
                   Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -140,11 +170,15 @@ export function AppLayout() {
           </div>
         </header>
 
-        {/* Page Body */}
         <main className="flex-1 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>
+
+      <ChangePasswordDialog
+        open={changePwdOpen}
+        onOpenChange={setChangePwdOpen}
+      />
     </div>
   )
 }

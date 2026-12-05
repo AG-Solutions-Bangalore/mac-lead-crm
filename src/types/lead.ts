@@ -1,41 +1,51 @@
-export type LeadStatus =
-  | 'Pending'
-  | 'Ongoing'
-  | 'Approved'
-  | 'Completed'
-  | 'Canceled'
+export type LeadStatus = 'Pending' | 'Ongoing' | 'Approved' | 'Cancel'
 
-export type LeadPriority = 'High' | 'Medium' | 'Low'
+export const LEAD_STATUSES: LeadStatus[] = [
+  'Pending',
+  'Ongoing',
+  'Approved',
+  'Cancel',
+]
 
-export type LeadSource =
-  | 'Website'
-  | 'Referral'
-  | 'Campaign'
-  | 'Social Media'
-
-export interface Lead {
-  id: string
-  fullName: string
-  company?: string
-  phoneNumber: string
-  email: string
-  city?: string
-  address?: string
-  sourceId: string
-  platform: LeadSource
-  priority: LeadPriority
-  status: LeadStatus
-  startYourProject?: string
-  remarks?: string
-  leadDate: string
+export interface ActiveSource {
+  id: number | string
+  source_name?: string
+  name?: string
+  title?: string
 }
 
-export interface BulkUploadRecord {
-  id: number
-  fileName: string
-  uploadedOn: string
-  totalRecords: number
-  successful: number
-  failed: number
-  status: 'Completed' | 'Processing' | 'Failed'
+export interface LeadRecord {
+  id: number | string
+  source_id: number | string
+  source_name?: string
+  lead_date: string
+  full_name: string
+  email?: string
+  phone_number: string
+  city?: string
+  address?: string
+  platform?: string
+  start_your_project?: string
+  remarks?: string
+  status: LeadStatus | string
+  created_at?: string
+  updated_at?: string
+}
+
+export interface CreateLeadPayload {
+  source_id: string | number
+  lead_date: string
+  full_name: string
+  email?: string
+  phone_number: string
+  city?: string
+  address?: string
+  platform?: string
+  start_your_project?: string
+  remarks?: string
+}
+
+export interface UpdateLeadPayload {
+  remarks?: string
+  status: LeadStatus
 }
