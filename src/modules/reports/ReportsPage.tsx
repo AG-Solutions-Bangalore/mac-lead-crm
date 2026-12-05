@@ -1,5 +1,4 @@
 import { PageHeader } from '@/components/shared/PageHeader'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function ReportsPage() {
   return (
@@ -8,14 +7,12 @@ export function ReportsPage() {
         title="Reports"
         subtitle="Analyze lead conversion, source ROI and team performance."
       />
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Lead Analytics & Exports</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          Reports module ready.
-        </CardContent>
-      </Card>
+      <div className="card border border-base-300 bg-base-200 shadow-sm">
+        <div className="card-body">
+          <h2 className="card-title text-base">Lead Analytics & Exports</h2>
+          <p className="text-sm opacity-70">Reports module ready.</p>
+        </div>
+      </div>
     </div>
   )
 }

@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from 'sonner'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Toaster } from '@/components/ui/sonner'
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { ThemeProvider, useTheme } from '@/lib/theme'
 import { AddLeadsPage } from '@/modules/add-leads'
 import {
   AuthProvider,
@@ -24,11 +24,16 @@ const queryClient = new QueryClient({
   },
 })
 
+function ThemedToaster() {
+  const { theme } = useTheme()
+  return <Toaster richColors position="top-right" theme={theme} />
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TooltipProvider>
+      <ThemeProvider>
+        <AuthProvider>
           <BrowserRouter>
             <Routes>
               {/* Public Auth Routes */}
@@ -49,9 +54,9 @@ export function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
-          <Toaster richColors position="top-right" />
-        </TooltipProvider>
-      </AuthProvider>
+          <ThemedToaster />
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   )
 }

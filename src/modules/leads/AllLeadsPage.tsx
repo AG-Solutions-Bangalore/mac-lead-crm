@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import {
   Eye,
   Filter,
-  Loader2,
   Mail,
   Pencil,
   Phone,
@@ -11,31 +10,10 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { getPlatformBadgeClass, getStatusStyle } from '@/lib/status-config'
-import { cn } from '@/lib/utils'
 import { LEAD_STATUSES } from '@/types/lead'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
 import { LeadStatusSelect } from './components/LeadStatusSelect'
@@ -44,15 +22,17 @@ import {
   useDeleteLeadMutation,
   useLeadsQuery,
 } from './hooks/useLeads'
+import { summarizeLeadStatuses } from './lib/lead-summary'
 
 const PAGE_SIZE = 10
 
 export function AllLeadsPage() {
+  const [searchParams] = useSearchParams()
   const { data: leads = [], isLoading } = useLeadsQuery()
   const { data: sources = [] } = useActiveSourcesQuery()
   const deleteMutation = useDeleteLeadMutation()
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [page, setPage] = useState(1)
@@ -72,24 +52,7 @@ export function AllLeadsPage() {
     return map
   }, [sources])
 
-  const counts = useMemo(() => {
-    const summary = {
-      All: leads.length,
-      Pending: 0,
-      Ongoing: 0,
-      Approved: 0,
-      Cancel: 0,
-    }
-    for (const lead of leads) {
-      if (lead.status === 'Pending') summary.Pending += 1
-      else if (lead.status === 'Ongoing') summary.Ongoing += 1
-      else if (lead.status === 'Approved') summary.Approved += 1
-      else if (lead.status === 'Cancel' || lead.status === 'Canceled') {
-        summary.Cancel += 1
-      }
-    }
-    return summary
-  }, [leads])
+  const counts = useMemo(() => summarizeLeadStatuses(leads), [leads])
 
   const filteredLeads = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -142,23 +105,11 @@ export function AllLeadsPage() {
         subtitle="Manage, filter and take action on all your leads."
         actions={
           <>
-            <Link
-              to="/add-leads?tab=bulk"
-              className={cn(
-                buttonVariants({ variant: 'outline' }),
-                'gap-2 border-brand-border bg-card text-primary hover:bg-brand-soft',
-              )}
-            >
+            <Link to="/add-leads?tab=bulk" className="btn btn-outline btn-sm">
               <Upload className="size-4" />
               Upload Bulk Lead
             </Link>
-            <Link
-              to="/add-leads"
-              className={cn(
-                buttonVariants(),
-                'bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95',
-              )}
-            >
+            <Link to="/add-leads" className="btn btn-primary btn-sm">
               <Plus className="size-4" />
               Add Manual Lead
             </Link>
@@ -168,302 +119,277 @@ export function AllLeadsPage() {
 
       {/* Status Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {(
-          [
-            { label: 'All Leads', count: counts.All, status: 'all', card: 'bg-status-all-card', text: 'text-status-all' },
-            { label: 'Pending', count: counts.Pending, status: 'Pending', ...getStatusStyle('Pending') },
-            { label: 'Ongoing', count: counts.Ongoing, status: 'Ongoing', ...getStatusStyle('Ongoing') },
-            { label: 'Approved', count: counts.Approved, status: 'Approved', ...getStatusStyle('Approved') },
-            { label: 'Cancel', count: counts.Cancel, status: 'Cancel', ...getStatusStyle('Cancel') },
-          ] as const
-        ).map((item) => (
-          <Card
+        {[
+          { label: 'All Leads', count: counts.All, status: 'all', text: 'text-primary' },
+          { label: 'Pending', count: counts.Pending, status: 'Pending', text: getStatusStyle('Pending').text },
+          { label: 'Ongoing', count: counts.Ongoing, status: 'Ongoing', text: getStatusStyle('Ongoing').text },
+          { label: 'Approved', count: counts.Approved, status: 'Approved', text: getStatusStyle('Approved').text },
+          { label: 'Cancel', count: counts.Cancel, status: 'Cancel', text: getStatusStyle('Cancel').text },
+        ].map((item) => (
+          <button
             key={item.label}
-            className={cn(
-              'cursor-pointer transition-all hover:shadow-sm',
-              item.card,
-              statusFilter === item.status && 'ring-2 ring-primary/40',
-            )}
+            type="button"
             onClick={() => {
               setStatusFilter(item.status)
               setPage(1)
             }}
+            className={`card border bg-base-200 text-left transition-all hover:border-primary ${
+              statusFilter === item.status
+                ? 'border-primary ring-2 ring-primary/30'
+                : 'border-base-300'
+            }`}
           >
-            <CardContent className="p-4">
-              <p className={cn('text-xs font-semibold', item.text)}>
+            <div className="card-body p-4">
+              <p className={`text-xs font-semibold ${item.text}`}>
                 {item.label}
               </p>
-              <p className="mt-1 text-2xl font-bold text-foreground">
-                {item.count}
-              </p>
-            </CardContent>
-          </Card>
+              <p className="mt-1 text-2xl font-bold">{item.count}</p>
+            </div>
+          </button>
         ))}
       </div>
 
       {/* Filters Bar */}
-      <Card>
-        <CardContent className="flex flex-wrap items-center gap-3 p-4">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      <div className="card border border-base-300 bg-base-200">
+        <div className="card-body flex-row flex-wrap items-center gap-3 p-4">
+          <div className="flex items-center gap-1.5 text-sm font-semibold">
             <Filter className="size-4 text-primary" />
             <span>Filters</span>
           </div>
 
-          <Input
+          <input
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search name, phone, email or city..."
-            className="h-9 w-full sm:w-64"
+            className="input input-bordered input-sm w-full bg-base-100 sm:w-64"
           />
 
-          <Select
+          <select
             value={sourceFilter}
-            onValueChange={(val) => {
-              setSourceFilter(val ?? 'all')
+            onChange={(e) => {
+              setSourceFilter(e.target.value)
               setPage(1)
             }}
+            className="select select-bordered select-sm w-44 bg-base-100"
           >
-            <SelectTrigger className="h-9 w-44">
-              <SelectValue placeholder="All Sources" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Sources</SelectItem>
-              {sources.map((s) => (
-                <SelectItem key={String(s.id)} value={String(s.id)}>
-                  {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <option value="all">All Sources</option>
+            {sources.map((s) => (
+              <option key={String(s.id)} value={String(s.id)}>
+                {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
+              </option>
+            ))}
+          </select>
 
-          <Select
+          <select
             value={statusFilter}
-            onValueChange={(val) => {
-              setStatusFilter(val ?? 'all')
+            onChange={(e) => {
+              setStatusFilter(e.target.value)
               setPage(1)
             }}
+            className="select select-bordered select-sm w-40 bg-base-100"
           >
-            <SelectTrigger className="h-9 w-40">
-              <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              {LEAD_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <option value="all">All Statuses</option>
+            {LEAD_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
 
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             onClick={handleResetFilters}
-            className="ml-auto gap-1.5"
+            className="btn btn-outline btn-sm ml-auto"
           >
             <RotateCcw className="size-3.5" />
             Clear
-          </Button>
-        </CardContent>
-      </Card>
+          </button>
+        </div>
+      </div>
 
       {/* Leads Table */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">
+      <div className="card border border-base-300 bg-base-200 shadow-sm">
+        <div className="border-b border-base-300 px-5 py-3.5">
+          <h2 className="text-base font-bold">
             Leads List ({filteredLeads.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+          </h2>
+        </div>
+
+        <div className="overflow-x-auto">
           {isLoading ? (
             <div className="flex items-center justify-center py-14">
-              <Loader2 className="size-6 animate-spin text-primary" />
+              <span className="loading loading-spinner loading-md text-primary" />
             </div>
           ) : paginatedLeads.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">
+            <div className="py-12 text-center text-sm opacity-60">
               No leads found matching your filters.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/70">
-                    <TableHead>#</TableHead>
-                    <TableHead>Full Name</TableHead>
-                    <TableHead>Phone & Email</TableHead>
-                    <TableHead>City</TableHead>
-                    <TableHead>Platform</TableHead>
-                    <TableHead>Start Project</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead>Lead Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedLeads.map((lead) => {
-                    const initial = (lead.full_name || 'L')
-                      .trim()
-                      .charAt(0)
-                      .toUpperCase()
-                    return (
-                      <TableRow key={String(lead.id)}>
-                        <TableCell className="font-medium text-muted-foreground">
-                          #{lead.id}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <Avatar className="size-8">
-                              <AvatarFallback className="bg-brand-soft text-xs font-semibold text-primary">
-                                {initial}
-                              </AvatarFallback>
-                            </Avatar>
-                            <span className="font-medium text-foreground">
-                              {lead.full_name}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-0.5 text-xs">
-                            <div className="flex items-center gap-1.5 text-foreground">
-                              <Phone className="size-3 text-muted-foreground" />
-                              <span>{lead.phone_number || '—'}</span>
+            <table className="table table-zebra">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Full Name</th>
+                  <th>Phone & Email</th>
+                  <th>City</th>
+                  <th>Platform</th>
+                  <th>Start Project</th>
+                  <th>Source</th>
+                  <th>Lead Date</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedLeads.map((lead) => {
+                  const initial = (lead.full_name || 'L')
+                    .trim()
+                    .charAt(0)
+                    .toUpperCase()
+                  return (
+                    <tr key={String(lead.id)}>
+                      <td className="font-medium opacity-70">#{lead.id}</td>
+                      <td>
+                        <div className="flex items-center gap-2.5">
+                          <div className="avatar placeholder">
+                            <div className="w-8 rounded-full bg-primary/20 text-xs font-semibold text-primary">
+                              <span>{initial}</span>
                             </div>
-                            {lead.email ? (
-                              <div className="flex items-center gap-1.5 text-muted-foreground">
-                                <Mail className="size-3" />
-                                <span className="max-w-[180px] truncate">
-                                  {lead.email}
-                                </span>
-                              </div>
-                            ) : null}
                           </div>
-                        </TableCell>
-                        <TableCell>
-                          {lead.city ? (
-                            <Badge
-                              variant="secondary"
-                              className="bg-source-website-bg text-source-website"
-                            >
-                              {lead.city}
-                            </Badge>
-                          ) : (
-                            '—'
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {lead.platform ? (
-                            <Badge
-                              variant="secondary"
-                              className={getPlatformBadgeClass(lead.platform)}
-                            >
-                              {lead.platform}
-                            </Badge>
-                          ) : (
-                            '—'
-                          )}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {lead.start_your_project || '—'}
-                        </TableCell>
-                        <TableCell className="text-xs font-medium">
-                          {lead.source_name ||
-                            sourceMap.get(String(lead.source_id)) ||
-                            lead.source_id}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {lead.lead_date || '—'}
-                        </TableCell>
-                        <TableCell>
-                          <LeadStatusSelect
-                            leadId={lead.id}
-                            status={lead.status}
-                          />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-8"
-                              onClick={() =>
-                                setDialogState({ id: lead.id, mode: 'view' })
-                              }
-                              aria-label="View lead"
-                            >
-                              <Eye className="size-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-8"
-                              onClick={() =>
-                                setDialogState({ id: lead.id, mode: 'edit' })
-                              }
-                              aria-label="Edit lead"
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-8 text-destructive hover:text-destructive"
-                              onClick={() =>
-                                handleDelete(lead.id, lead.full_name)
-                              }
-                              disabled={deleteMutation.isPending}
-                              aria-label="Delete lead"
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
+                          <span className="font-medium">{lead.full_name}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="space-y-0.5 text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <Phone className="size-3 opacity-60" />
+                            <span>{lead.phone_number || '—'}</span>
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                          {lead.email ? (
+                            <div className="flex items-center gap-1.5 opacity-70">
+                              <Mail className="size-3" />
+                              <span className="max-w-[180px] truncate">
+                                {lead.email}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td>
+                        {lead.city ? (
+                          <span className="badge badge-info badge-sm">
+                            {lead.city}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        {lead.platform ? (
+                          <span
+                            className={`badge badge-sm ${getPlatformBadgeClass(lead.platform)}`}
+                          >
+                            {lead.platform}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="text-xs opacity-75">
+                        {lead.start_your_project || '—'}
+                      </td>
+                      <td className="text-xs font-medium">
+                        {lead.source_name ||
+                          sourceMap.get(String(lead.source_id)) ||
+                          lead.source_id}
+                      </td>
+                      <td className="text-xs opacity-70">
+                        {lead.lead_date || '—'}
+                      </td>
+                      <td>
+                        <LeadStatusSelect
+                          leadId={lead.id}
+                          status={lead.status}
+                        />
+                      </td>
+                      <td className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            onClick={() =>
+                              setDialogState({ id: lead.id, mode: 'view' })
+                            }
+                            aria-label="View lead"
+                          >
+                            <Eye className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            onClick={() =>
+                              setDialogState({ id: lead.id, mode: 'edit' })
+                            }
+                            aria-label="Edit lead"
+                          >
+                            <Pencil className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square text-error"
+                            onClick={() =>
+                              handleDelete(lead.id, lead.full_name)
+                            }
+                            disabled={deleteMutation.isPending}
+                            aria-label="Delete lead"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           )}
+        </div>
 
-          {/* Pagination */}
-          {filteredLeads.length > 0 ? (
-            <div className="flex flex-col items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row">
-              <span>
-                Showing {(safePage - 1) * PAGE_SIZE + 1} –{' '}
-                {Math.min(safePage * PAGE_SIZE, filteredLeads.length)} of{' '}
-                {filteredLeads.length} leads
+        {/* Pagination */}
+        {filteredLeads.length > 0 ? (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-base-300 px-4 py-3 text-xs sm:flex-row">
+            <span className="opacity-70">
+              Showing {(safePage - 1) * PAGE_SIZE + 1} –{' '}
+              {Math.min(safePage * PAGE_SIZE, filteredLeads.length)} of{' '}
+              {filteredLeads.length} leads
+            </span>
+            <div className="join">
+              <button
+                type="button"
+                className="join-item btn btn-sm btn-outline"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </button>
+              <span className="join-item btn btn-sm btn-ghost no-animation">
+                Page {safePage} of {totalPages}
               </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  Previous
-                </Button>
-                <span className="px-2 font-medium text-foreground">
-                  Page {safePage} of {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Next
-                </Button>
-              </div>
+              <button
+                type="button"
+                className="join-item btn btn-sm btn-outline"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </button>
             </div>
-          ) : null}
-        </CardContent>
-      </Card>
+          </div>
+        ) : null}
+      </div>
 
       <LeadDetailDialog
         leadId={dialogState.id}

@@ -1,13 +1,5 @@
 import { toast } from 'sonner'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { getStatusStyle } from '@/lib/status-config'
-import { cn } from '@/lib/utils'
 import { LEAD_STATUSES, type LeadStatus } from '@/types/lead'
 import { useUpdateLeadStatusMutation } from '../hooks/useLeads'
 
@@ -33,28 +25,18 @@ export function LeadStatusSelect({ leadId, status }: LeadStatusSelectProps) {
   }
 
   return (
-    <Select
+    <select
       value={status}
-      onValueChange={(val) => {
-        if (val) void handleChange(val)
-      }}
+      onChange={(e) => void handleChange(e.target.value)}
       disabled={mutation.isPending}
+      className={`select select-xs w-28 font-semibold ${style.text} bg-base-100 border-base-300`}
+      aria-label="Lead status"
     >
-      <SelectTrigger
-        className={cn(
-          'h-7 w-[115px] rounded-full border-0 px-2.5 text-xs font-semibold shadow-none',
-          style.badge,
-        )}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {LEAD_STATUSES.map((s) => (
-          <SelectItem key={s} value={s} className="text-xs">
-            {s}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      {LEAD_STATUSES.map((s) => (
+        <option key={s} value={s}>
+          {s}
+        </option>
+      ))}
+    </select>
   )
 }

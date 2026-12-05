@@ -1,18 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, Loader2, Mail, Send, User } from 'lucide-react'
+import { ArrowLeft, Mail, Send, User } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { ThemeToggle } from '@/lib/theme'
 import { useForgotPasswordMutation } from '../hooks/useAuth'
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function ForgotPasswordPage() {
   const [username, setUsername] = useState('')
@@ -23,6 +16,10 @@ export function ForgotPasswordPage() {
     e.preventDefault()
     if (!username.trim() || !email.trim()) {
       toast.error('Please enter both username and email address.')
+      return
+    }
+    if (!EMAIL_REGEX.test(email.trim())) {
+      toast.error('Please enter a valid email address.')
       return
     }
 
@@ -46,62 +43,67 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="bg-sidebar-gradient flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-md border-border/60 shadow-2xl">
-        <CardHeader className="space-y-3 text-center">
-          <div className="bg-brand-gradient mx-auto flex size-12 items-center justify-center rounded-xl text-lg font-extrabold text-white shadow-md">
-            ML
+    <div className="relative flex min-h-screen items-center justify-center bg-base-100 p-4">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+      <div className="card w-full max-w-md border border-base-300 bg-base-200 shadow-2xl">
+        <div className="card-body gap-6">
+          <div className="space-y-3 text-center">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-lg bg-primary text-lg font-extrabold text-white shadow-md">
+              ML
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-base-content">
+                Forgot Password
+              </h1>
+              <p className="text-sm text-base-content/70">
+                Enter your username and registered email to recover your password
+              </p>
+            </div>
           </div>
-          <div>
-            <CardTitle className="text-2xl font-bold tracking-tight">
-              Forgot Password
-            </CardTitle>
-            <CardDescription>
-              Enter your username and registered email to recover your password
-            </CardDescription>
-          </div>
-        </CardHeader>
 
-        <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="fp-username">Username</Label>
-              <div className="relative">
-                <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="fp-username"
+            <label className="form-control w-full">
+              <div className="label">
+                <span className="label-text font-medium">Username</span>
+              </div>
+              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
+                <User className="size-4 opacity-60" />
+                <input
                   type="text"
                   placeholder="Enter your username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="pl-9"
+                  className="grow"
                 />
-              </div>
-            </div>
+              </label>
+            </label>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="fp-email">Email Address</Label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="fp-email"
+            <label className="form-control w-full">
+              <div className="label">
+                <span className="label-text font-medium">Email Address</span>
+              </div>
+              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
+                <Mail className="size-4 opacity-60" />
+                <input
                   type="email"
                   placeholder="Enter your email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-9"
+                  className="grow"
                 />
-              </div>
-            </div>
+              </label>
+            </label>
 
-            <Button
+            <button
               type="submit"
               disabled={forgotMutation.isPending}
-              className="bg-brand-gradient h-10 w-full gap-2 text-white shadow-sm hover:opacity-95"
+              className="btn btn-primary w-full"
             >
               {forgotMutation.isPending ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" />
+                  <span className="loading loading-spinner loading-sm" />
                   Sending...
                 </>
               ) : (
@@ -110,20 +112,20 @@ export function ForgotPasswordPage() {
                   Send Password
                 </>
               )}
-            </Button>
+            </button>
 
-            <div className="pt-2 text-center">
+            <div className="pt-1 text-center">
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                className="link link-primary inline-flex items-center gap-1.5 text-sm font-medium no-underline hover:underline"
               >
                 <ArrowLeft className="size-4" />
                 Back to Sign In
               </Link>
             </div>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }
