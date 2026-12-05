@@ -1,17 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Loader2, Lock, User } from 'lucide-react'
+import { Eye, EyeOff, Lock, User, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAuth } from '../context/AuthContext'
 import { useChangePasswordMutation } from '../hooks/useAuth'
 
@@ -31,20 +20,9 @@ export function ChangePasswordDialog({
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [usernameError, setUsernameError] = useState('')
-  const [oldPasswordError, setOldPasswordError] = useState('')
-  const [newPasswordError, setNewPasswordError] = useState('')
-  const [confirmPasswordError, setConfirmPasswordError] = useState('')
-  const [passwordStrength, setPasswordStrength] = useState(0)
+  const [showPasswords, setShowPasswords] = useState(false)
 
   const changeMutation = useChangePasswordMutation()
-
-  const clearErrors = () => {
-    setUsernameError('')
-    setOldPasswordError('')
-    setNewPasswordError('')
-    setConfirmPasswordError('')
-  }
 
   const computeStrength = (val: string): number => {
     let score = 0
@@ -52,48 +30,29 @@ export function ChangePasswordDialog({
     if (/[a-z]/.test(val) && /[A-Z]/.test(val)) score += 1
     if (/\d/.test(val)) score += 1
     if (/[^A-Za-z0-9]/.test(val)) score += 1
-    if (val.length >= 12) score += 1
-    return Math.min(score, 4)
+    return score
   }
 
-  const validate = (): boolean => {
-    clearErrors()
-    let valid = true
-    if (!username.trim()) {
-      setUsernameError('Username is required.')
-      valid = false
-    }
-    if (!oldPassword.trim()) {
-      setOldPasswordError('Current password is required.')
-      valid = false
-    }
-    if (!newPassword.trim()) {
-      setNewPasswordError('New password is required.')
-      valid = false
-    } else if (newPassword.trim().length < 8) {
-      setNewPasswordError('New password must be at least 8 characters.')
-      valid = false
-    } else if (newPassword.trim() === oldPassword.trim()) {
-      setNewPasswordError('New password must differ from current password.')
-      valid = false
-    }
-    if (!confirmPassword.trim()) {
-      setConfirmPasswordError('Please confirm your new password.')
-      valid = false
-    } else if (newPassword.trim() !== confirmPassword.trim()) {
-      setConfirmPasswordError('New password and confirm password do not match.')
-      valid = false
-    }
-    return valid
-  }
+  const strength = computeStrength(newPassword)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!validate()) return
+    if (!username.trim() || !oldPassword.trim() || !newPassword.trim()) {
+      toast.error('Please fill in all required fields.')
+      return
+    }
+    if (newPassword.trim().length < 6) {
+      toast.error('New password must be at least 6 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('New password and confirm password do not match.')
+      return
+    }
 
     try {
       const res = await changeMutation.mutateAsync({
-        username,
+        username: username.trim(),
         oldPassword,
         newPassword: newPassword.trim(),
       })
@@ -102,7 +61,6 @@ export function ChangePasswordDialog({
         setOldPassword('')
         setNewPassword('')
         setConfirmPassword('')
-        setPasswordStrength(0)
         onOpenChange(false)
       } else {
         toast.error(res?.message || 'Failed to change password.')
@@ -118,152 +76,154 @@ export function ChangePasswordDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Change Password</DialogTitle>
-          <DialogDescription>
-            Update your Mac Lead CRM account password.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-username">Username</Label>
-            <Input
-              id="cp-username"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value)
-                if (usernameError) setUsernameError('')
-              }}
-              placeholder="Enter username"
-              className={`pl-9 ${usernameError ? 'border-destructive' : ''}`}
-              aria-invalid={Boolean(usernameError)}
-              aria-describedby={usernameError ? 'cp-username-error' : undefined}
-            />
-            {usernameError && (
-              <p id="cp-username-error" className="text-xs text-destructive mt-1 pl-9">
-                {usernameError}
-              </p>
-            )}
+    <dialog className={`modal ${open ? 'modal-open' : ''}`}>
+      <div className="modal-box max-w-md border border-base-300 bg-base-200 shadow-2xl">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-bold text-base-content">
+              Change Password
+            </h3>
+            <p className="mt-0.5 text-sm text-base-content/70">
+              Update your Mac Lead CRM account password.
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="btn btn-ghost btn-sm btn-circle"
+            aria-label="Close modal"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="cp-old">Current Password</Label>
-              <User className="pointer-events-none size-4 text-muted-foreground" />
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+          <label className="form-control w-full">
+            <div className="label">
+              <span className="label-text font-medium">Username</span>
             </div>
-            <Input
-              id="cp-old"
-              type="password"
-              value={oldPassword}
-              onChange={(e) => {
-                setOldPassword(e.target.value)
-                if (oldPasswordError) setOldPasswordError('')
-              }}
-              placeholder="Enter current password"
-              className={`pr-10 pl-9 ${oldPasswordError ? 'border-destructive' : ''}`}
-              aria-invalid={Boolean(oldPasswordError)}
-              aria-describedby={oldPasswordError ? 'cp-old-error' : undefined}
-            />
-            {oldPasswordError && (
-              <p id="cp-old-error" className="text-xs text-destructive mt-1 pl-9">
-                {oldPasswordError}
-              </p>
-            )}
-          </div>
+            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
+              <User className="size-4 opacity-60" />
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter username"
+                className="grow"
+              />
+            </label>
+          </label>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="cp-new">New Password</Label>
-              <Lock className="pointer-events-none size-4 text-muted-foreground" />
+          <label className="form-control w-full">
+            <div className="label">
+              <span className="label-text font-medium">Current Password</span>
             </div>
-            <Input
-              id="cp-new"
-              type="password"
-              value={newPassword}
-              onChange={(e) => {
-                const val = e.target.value
-                setNewPassword(val)
-                setPasswordStrength(computeStrength(val))
-                if (newPasswordError) setNewPasswordError('')
-              }}
-              placeholder="Enter new password"
-              className={`pr-10 pl-9 ${newPasswordError ? 'border-destructive' : ''}`}
-              aria-invalid={Boolean(newPasswordError)}
-              aria-describedby={newPasswordError ? 'cp-new-error' : undefined}
-            />
-            {newPasswordError && (
-              <p id="cp-new-error" className="text-xs text-destructive mt-1 pl-9">
-                {newPasswordError}
-              </p>
-            )}
-            <div className="flex w-full gap-1 pl-9">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className={`h-1.5 flex-1 rounded ${
-                    i < passwordStrength
-                      ? passwordStrength < 2
-                        ? 'bg-destructive'
-                        : passwordStrength < 4
-                          ? 'bg-warning'
-                          : 'bg-success'
-                      : 'bg-border'
-                  }`}
-                />
-              ))}
+            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
+              <Lock className="size-4 opacity-60" />
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="Enter current password"
+                className="grow"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPasswords((p) => !p)}
+                className="btn btn-ghost btn-xs btn-circle"
+                aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
+              >
+                {showPasswords ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </button>
+            </label>
+          </label>
+
+          <label className="form-control w-full">
+            <div className="label">
+              <span className="label-text font-medium">New Password</span>
             </div>
-          </div>
+            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
+              <Lock className="size-4 opacity-60" />
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                className="grow"
+              />
+            </label>
+            {newPassword ? (
+              <div className="mt-2 flex gap-1">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className={`h-1.5 flex-1 rounded-full ${
+                      i < strength
+                        ? strength <= 1
+                          ? 'bg-error'
+                          : strength <= 2
+                            ? 'bg-warning'
+                            : 'bg-success'
+                        : 'bg-base-300'
+                    }`}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </label>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-confirm">Confirm New Password</Label>
-            <Input
-              id="cp-confirm"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => {
-                setConfirmPassword(e.target.value)
-                if (confirmPasswordError) setConfirmPasswordError('')
-              }}
-              placeholder="Confirm new password"
-              className={`pr-10 pl-9 ${confirmPasswordError ? 'border-destructive' : ''}`}
-              aria-invalid={Boolean(confirmPasswordError)}
-              aria-describedby={confirmPasswordError ? 'cp-confirm-error' : undefined}
-            />
-            {confirmPasswordError && (
-              <p id="cp-confirm-error" className="text-xs text-destructive mt-1 pl-9">
-                {confirmPasswordError}
-              </p>
-            )}
-          </div>
+          <label className="form-control w-full">
+            <div className="label">
+              <span className="label-text font-medium">
+                Confirm New Password
+              </span>
+            </div>
+            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
+              <Lock className="size-4 opacity-60" />
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                className="grow"
+              />
+            </label>
+          </label>
 
-          <DialogFooter>
-            <Button
+          <div className="modal-action pt-2">
+            <button
               type="button"
-              variant="outline"
+              className="btn btn-outline btn-sm"
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </button>
+            <button
               type="submit"
               disabled={changeMutation.isPending}
-              className="bg-brand-gradient text-white hover:opacity-95"
+              className="btn btn-primary btn-sm"
             >
               {changeMutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  <span className="loading loading-spinner loading-xs" />
                   Updating...
                 </>
               ) : (
                 'Update Password'
               )}
-            </Button>
-          </DialogFooter>
+            </button>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      </div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="button" onClick={() => onOpenChange(false)}>
+          close
+        </button>
+      </form>
+    </dialog>
   )
 }
