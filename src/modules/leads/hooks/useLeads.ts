@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   CreateLeadPayload,
+  LeadReportPayload,
   LeadStatus,
   UpdateLeadPayload,
 } from '@/types/lead'
@@ -8,8 +9,23 @@ import { leadApi } from '../api/leadApi'
 
 export const LEAD_QUERY_KEYS = {
   all: ['leads'] as const,
+  dashboard: ['leads', 'dashboard'] as const,
+  page: (page: number) => ['leads', 'page', page] as const,
   detail: (id: string | number) => ['leads', String(id)] as const,
   sources: ['activeSources'] as const,
+}
+
+export function useDashboardQuery() {
+  return useQuery({
+    queryKey: LEAD_QUERY_KEYS.dashboard,
+    queryFn: leadApi.getDashboard,
+  })
+}
+
+export function useLeadReportMutation() {
+  return useMutation({
+    mutationFn: (payload: LeadReportPayload) => leadApi.getReport(payload),
+  })
 }
 
 export function useActiveSourcesQuery() {
@@ -20,10 +36,10 @@ export function useActiveSourcesQuery() {
   })
 }
 
-export function useLeadsQuery() {
+export function useLeadsQuery(page = 1) {
   return useQuery({
-    queryKey: LEAD_QUERY_KEYS.all,
-    queryFn: leadApi.getLeads,
+    queryKey: LEAD_QUERY_KEYS.page(page),
+    queryFn: () => leadApi.getLeads(page),
   })
 }
 

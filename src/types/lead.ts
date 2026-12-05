@@ -1,9 +1,15 @@
-export type LeadStatus = 'Pending' | 'Ongoing' | 'Approved' | 'Cancel'
+export type LeadStatus =
+  | 'Pending'
+  | 'Ongoing'
+  | 'Approved'
+  | 'Completed'
+  | 'Cancel'
 
 export const LEAD_STATUSES: LeadStatus[] = [
   'Pending',
   'Ongoing',
   'Approved',
+  'Completed',
   'Cancel',
 ]
 
@@ -48,4 +54,29 @@ export interface CreateLeadPayload {
 export interface UpdateLeadPayload {
   remarks?: string
   status: LeadStatus
+}
+
+export interface DashboardGraphRow {
+  year: string
+  pending_count: string | number
+  ongoing_count: string | number
+  approved_count: string | number
+  completed_count: string | number
+  cancel_count: string | number
+}
+
+export interface LeadDashboardData {
+  all_count: number
+  pending_count: number
+  ongoing_count: number
+  approved_count: number
+  completed_count: number
+  cancel_count: number
+  graph1: DashboardGraphRow[]
+}
+
+export interface LeadReportPayload {
+  from_date: string
+  to_date: string
+  status?: LeadStatus | ''
 }

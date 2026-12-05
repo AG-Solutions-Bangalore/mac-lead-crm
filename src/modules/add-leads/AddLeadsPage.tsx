@@ -38,7 +38,8 @@ export function AddLeadsPage() {
   const activeTab = searchParams.get('tab') === 'bulk' ? 'bulk' : 'manual'
 
   const { data: sources = [] } = useActiveSourcesQuery()
-  const { data: leads = [] } = useLeadsQuery()
+  const { data: leadsData } = useLeadsQuery(1)
+  const leads = leadsData?.items ?? []
   const createLeadMutation = useCreateLeadMutation()
   const deleteMutation = useDeleteLeadMutation()
   const importCustomMutation = useImportCustomExcelMutation()
@@ -179,7 +180,7 @@ export function AddLeadsPage() {
 
       {activeTab === 'manual' ? (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="card border border-base-300 bg-base-200 shadow-sm lg:col-span-2">
+          <div className="card min-w-0 border border-base-300 bg-base-200 shadow-sm lg:col-span-2">
             <div className="card-body">
               <h2 className="card-title text-base">Lead Details</h2>
               <form onSubmit={handleManualSubmit} className="mt-2 space-y-4">
@@ -365,7 +366,7 @@ export function AddLeadsPage() {
           </div>
 
           {/* Recent Leads Sidebar */}
-          <div className="card border border-base-300 bg-base-200 shadow-sm">
+          <div className="card min-w-0 border border-base-300 bg-base-200 shadow-sm">
             <div className="card-body">
               <div className="flex items-center justify-between">
                 <h2 className="card-title text-base">Recent Leads</h2>
@@ -432,7 +433,7 @@ export function AddLeadsPage() {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="card border border-base-300 bg-base-200 shadow-sm lg:col-span-2">
+          <div className="card min-w-0 border border-base-300 bg-base-200 shadow-sm lg:col-span-2">
             <div className="card-body">
               <h2 className="card-title text-base">
                 Import Leads via Excel / CSV
@@ -495,10 +496,10 @@ export function AddLeadsPage() {
 
                 <label
                   htmlFor="excel-file-input"
-                  className="flex cursor-pointer flex-col items-center justify-center rounded-box border-2 border-dashed border-primary/40 bg-base-100 px-6 py-10 text-center transition-colors hover:border-primary"
+                  className="flex w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-box border-2 border-dashed border-primary/40 bg-base-100 px-4 py-10 text-center transition-colors hover:border-primary sm:px-6"
                 >
-                  <UploadCloud className="size-10 text-primary" />
-                  <p className="mt-3 text-sm font-semibold">
+                  <UploadCloud className="size-10 shrink-0 text-primary" />
+                  <p className="mt-3 max-w-full break-all text-sm font-semibold">
                     {selectedFile
                       ? selectedFile.name
                       : 'Click to choose Excel or CSV file'}
@@ -537,7 +538,7 @@ export function AddLeadsPage() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {importType === 'custom' ? (
               <div className="card border border-base-300 bg-base-200 shadow-sm">
                 <div className="card-body">

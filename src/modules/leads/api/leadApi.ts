@@ -2,23 +2,69 @@ import { apiClient } from '@/lib/api-client'
 import type {
   ActiveSource,
   CreateLeadPayload,
+  LeadDashboardData,
   LeadRecord,
+  LeadReportPayload,
   LeadStatus,
   UpdateLeadPayload,
 } from '@/types/lead'
+
+export interface PaginatedLeadsResponse {
+  items: LeadRecord[]
+  currentPage: number
+  lastPage: number
+  perPage: number
+  total: number
+  from: number
+  to: number
+}
 
 function extractArray<T>(payload: unknown, keys: string[] = ['data']): T[] {
   if (Array.isArray(payload)) return payload as T[]
   if (payload && typeof payload === 'object') {
     const obj = payload as Record<string, unknown>
     for (const key of keys) {
-      if (Array.isArray(obj[key])) return obj[key] as T[]
+      const val = obj[key]
+      if (Array.isArray(val)) return val as T[]
+      if (val && typeof val === 'object') {
+        const nested = val as Record<string, unknown>
+        if (Array.isArray(nested.data)) return nested.data as T[]
+      }
     }
     for (const val of Object.values(obj)) {
       if (Array.isArray(val)) return val as T[]
     }
   }
   return []
+}
+
+function extractPaginatedLeads(payload: unknown): PaginatedLeadsResponse {
+  const root =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)
+      : {}
+  const paginator =
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+      ? (root.data as Record<string, unknown>)
+      : root
+
+  const items = extractArray<LeadRecord>(payload, ['data', 'lead_data', 'leads'])
+  const total = Number(paginator.total ?? items.length)
+  const currentPage = Number(paginator.current_page ?? 1)
+  const lastPage = Number(paginator.last_page ?? 1)
+  const perPage = Number(paginator.per_page ?? (items.length || 10))
+  const from = Number(paginator.from ?? (items.length > 0 ? 1 : 0))
+  const to = Number(paginator.to ?? items.length)
+
+  return {
+    items,
+    currentPage,
+    lastPage,
+    perPage,
+    total,
+    from,
+    to,
+  }
 }
 
 function extractItem<T>(payload: unknown): T | null {
@@ -31,14 +77,42 @@ function extractItem<T>(payload: unknown): T | null {
 }
 
 export const leadApi = {
+  getDashboard: async (): Promise<LeadDashboardData> => {
+    const res = await apiClient.get('/lead-data-dashboard')
+    const data = extractItem<LeadDashboardData>(res.data)
+    return (
+      data ?? {
+        all_count: 0,
+        pending_count: 0,
+        ongoing_count: 0,
+        approved_count: 0,
+        completed_count: 0,
+        cancel_count: 0,
+        graph1: [],
+      }
+    )
+  },
+
+  getReport: async (payload: LeadReportPayload): Promise<LeadRecord[]> => {
+    const body: Record<string, string> = {
+      from_date: payload.from_date,
+      to_date: payload.to_date,
+    }
+    if (payload.status) {
+      body.status = payload.status
+    }
+    const res = await apiClient.post('/lead-data-report', body)
+    return extractArray<LeadRecord>(res.data, ['data', 'lead_data', 'leads'])
+  },
+
   getActiveSources: async (): Promise<ActiveSource[]> => {
     const res = await apiClient.get('/activeSources')
     return extractArray<ActiveSource>(res.data, ['data', 'sources', 'activeSources'])
   },
 
-  getLeads: async (): Promise<LeadRecord[]> => {
-    const res = await apiClient.get('/lead-data')
-    return extractArray<LeadRecord>(res.data, ['data', 'lead_data', 'leads'])
+  getLeads: async (page = 1): Promise<PaginatedLeadsResponse> => {
+    const res = await apiClient.get('/lead-data', { params: { page } })
+    return extractPaginatedLeads(res.data)
   },
 
   getLeadById: async (id: string | number): Promise<LeadRecord | null> => {

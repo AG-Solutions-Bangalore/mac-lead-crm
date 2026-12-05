@@ -13,8 +13,12 @@ import {
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { getPlatformBadgeClass, getStatusStyle } from '@/lib/status-config'
-import { LEAD_STATUSES } from '@/types/lead'
+import {
+  formatProjectTimeline,
+  getPlatformBadgeClass,
+  getStatusStyle,
+} from '@/lib/status-config'
+import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
 import { LeadStatusSelect } from './components/LeadStatusSelect'
 import {
@@ -24,18 +28,21 @@ import {
 } from './hooks/useLeads'
 import { summarizeLeadStatuses } from './lib/lead-summary'
 
-const PAGE_SIZE = 10
+const EMPTY_LEADS: LeadRecord[] = []
 
 export function AllLeadsPage() {
   const [searchParams] = useSearchParams()
-  const { data: leads = [], isLoading } = useLeadsQuery()
+  const [page, setPage] = useState(1)
+  const { data: leadsData, isLoading } = useLeadsQuery(page)
+  const leads = leadsData?.items ?? EMPTY_LEADS
+  const totalLeads = leadsData?.total ?? leads.length
+  const lastPage = leadsData?.lastPage ?? 1
   const { data: sources = [] } = useActiveSourcesQuery()
   const deleteMutation = useDeleteLeadMutation()
 
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [page, setPage] = useState(1)
   const [dialogState, setDialogState] = useState<{
     id: string | number | null
     mode: 'view' | 'edit'
@@ -52,7 +59,13 @@ export function AllLeadsPage() {
     return map
   }, [sources])
 
-  const counts = useMemo(() => summarizeLeadStatuses(leads), [leads])
+  const counts = useMemo(() => {
+    const summary = summarizeLeadStatuses(leads)
+    return { ...summary, All: totalLeads }
+  }, [leads, totalLeads])
+
+  const hasClientFilter =
+    Boolean(search.trim()) || sourceFilter !== 'all' || statusFilter !== 'all'
 
   const filteredLeads = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -74,12 +87,7 @@ export function AllLeadsPage() {
     })
   }, [leads, search, sourceFilter, statusFilter])
 
-  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
-  const paginatedLeads = filteredLeads.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE,
-  )
+  const paginatedLeads = filteredLeads
 
   const handleDelete = async (id: string | number, name: string) => {
     if (!window.confirm(`Delete lead "${name}"?`)) return
@@ -213,7 +221,7 @@ export function AllLeadsPage() {
       </div>
 
       {/* Leads Table */}
-      <div className="card border border-base-300 bg-base-200 shadow-sm">
+      <div className="card min-w-0 overflow-hidden border border-base-300 bg-base-200 shadow-sm">
         <div className="border-b border-base-300 px-5 py-3.5">
           <h2 className="text-base font-bold">
             Leads List ({filteredLeads.length})
@@ -301,7 +309,7 @@ export function AllLeadsPage() {
                         )}
                       </td>
                       <td className="text-xs opacity-75">
-                        {lead.start_your_project || '—'}
+                        {formatProjectTimeline(lead.start_your_project)}
                       </td>
                       <td className="text-xs font-medium">
                         {lead.source_name ||
@@ -361,30 +369,30 @@ export function AllLeadsPage() {
         </div>
 
         {/* Pagination */}
-        {filteredLeads.length > 0 ? (
+        {totalLeads > 0 ? (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-base-300 px-4 py-3 text-xs sm:flex-row">
             <span className="opacity-70">
-              Showing {(safePage - 1) * PAGE_SIZE + 1} –{' '}
-              {Math.min(safePage * PAGE_SIZE, filteredLeads.length)} of{' '}
-              {filteredLeads.length} leads
+              {hasClientFilter
+                ? `Showing ${filteredLeads.length} filtered leads on page ${page}`
+                : `Showing ${leadsData?.from ?? 1} – ${leadsData?.to ?? paginatedLeads.length} of ${totalLeads} leads`}
             </span>
             <div className="join">
               <button
                 type="button"
                 className="join-item btn btn-sm btn-outline"
-                disabled={safePage <= 1}
+                disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
                 Previous
               </button>
               <span className="join-item btn btn-sm btn-ghost no-animation">
-                Page {safePage} of {totalPages}
+                Page {page} of {lastPage}
               </span>
               <button
                 type="button"
                 className="join-item btn btn-sm btn-outline"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= lastPage}
+                onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
               >
                 Next
               </button>

@@ -11,6 +11,8 @@ import {
   Settings,
   Users,
 } from 'lucide-react'
+import { Blobatar } from '@blobatar/react'
+import { useGaze } from '@blobatar/react/gaze'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { ThemeToggle } from '@/lib/theme'
 import { ChangePasswordDialog, useAuth } from '@/modules/auth'
@@ -30,14 +32,10 @@ export function AppLayout() {
   const [globalSearch, setGlobalSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const drawerToggleRef = useRef<HTMLInputElement>(null)
+  const { ref: avatarGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
+  const { ref: logoGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
 
   const displayName = user?.name || user?.username || 'Admin'
-  const initials = displayName
-    .split(' ')
-    .map((part) => part.charAt(0))
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -83,9 +81,9 @@ export function AppLayout() {
         className="drawer-toggle"
       />
 
-      <div className="drawer-content flex min-w-0 flex-col">
+      <div className="drawer-content flex min-w-0 max-w-full flex-col overflow-x-hidden">
         {/* Top Navbar */}
-        <header className="navbar sticky top-0 z-20 border-b border-base-300 bg-base-200 px-4 sm:px-6">
+        <header className="navbar sticky top-0 z-20 w-full border-b border-base-300 bg-base-200 px-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <label
               htmlFor="crm-drawer"
@@ -125,10 +123,13 @@ export function AppLayout() {
                   role="button"
                   className="btn btn-ghost flex h-auto items-center gap-2.5 px-2 py-1.5"
                 >
-                <div className="avatar placeholder">
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-sm font-semibold text-white">
-                    <span>{initials || 'ML'}</span>
-                  </div>
+                <div className="size-8 shrink-0 [&>*]:block [&>*]:size-full">
+                  <Blobatar
+                    ref={avatarGazeRef}
+                    name="alain00"
+                    size={32}
+                    animate="always"
+                  />
                 </div>
                   <div className="hidden text-left leading-tight sm:block">
                     <p className="text-sm font-semibold">{displayName}</p>
@@ -184,7 +185,7 @@ export function AppLayout() {
         </header>
 
         {/* Main Page Content */}
-        <main className="flex-1 p-4 sm:p-6">
+        <main className="w-full min-w-0 flex-1 p-3 sm:p-6">
           <Outlet />
         </main>
       </div>
@@ -196,11 +197,16 @@ export function AppLayout() {
           aria-label="Close sidebar"
           className="drawer-overlay"
         />
-            <div className="flex min-h-full w-54 flex-col justify-between border-r border-base-300 bg-base-200">
+            <div className="flex min-h-full w-64 flex-col justify-between border-r border-base-300 bg-base-200">
           <div>
             <div className="flex items-center gap-4 px-6 py-6">
-              <div className="flex size-10 items-center justify-center rounded-full bg-primary text-xl font-extrabold text-white shadow-sm">
-                ML
+              <div className="size-9 shrink-0 overflow-hidden rounded-full [&>*]:block [&>*]:size-full">
+                <Blobatar
+                  ref={logoGazeRef}
+                  name="ML"
+                  size={36}
+                  animate="always"
+                />
               </div>
               <div className="leading-tight">
                 <p className="text-sm font-bold text-base-content">Mac Lead</p>

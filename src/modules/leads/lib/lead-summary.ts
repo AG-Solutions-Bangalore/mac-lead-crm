@@ -5,6 +5,7 @@ export interface LeadStatusCounts {
   Pending: number
   Ongoing: number
   Approved: number
+  Completed: number
   Cancel: number
 }
 
@@ -14,6 +15,7 @@ export function summarizeLeadStatuses(leads: LeadRecord[]): LeadStatusCounts {
     Pending: 0,
     Ongoing: 0,
     Approved: 0,
+    Completed: 0,
     Cancel: 0,
   }
 
@@ -21,6 +23,7 @@ export function summarizeLeadStatuses(leads: LeadRecord[]): LeadStatusCounts {
     if (lead.status === 'Pending') summary.Pending += 1
     else if (lead.status === 'Ongoing') summary.Ongoing += 1
     else if (lead.status === 'Approved') summary.Approved += 1
+    else if (lead.status === 'Completed') summary.Completed += 1
     else if (lead.status === 'Cancel' || lead.status === 'Canceled') {
       summary.Cancel += 1
     }
