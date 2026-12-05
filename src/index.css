@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/space-grotesk";
 @plugin "daisyui";
 
 @plugin "daisyui/theme" {
@@ -74,7 +74,7 @@
 
 @layer base {
   html {
-    font-family: 'Geist Variable', sans-serif;
+    font-family: 'Space Grotesk Variable', sans-serif;
   }
   body {
     @apply bg-base-100 text-base-content antialiased;

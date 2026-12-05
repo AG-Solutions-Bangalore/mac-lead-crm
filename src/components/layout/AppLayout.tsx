@@ -118,16 +118,7 @@ export function AppLayout() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
 
-            <button
-              type="button"
-              className="btn btn-ghost btn-circle btn-sm"
-              aria-label="Notifications"
-            >
-              <div className="indicator">
-                <Bell className="size-4" />
-                <span className="badge badge-error badge-xs indicator-item" />
-              </div>
-            </button>
+  
 
             <div className="dropdown dropdown-end">
               <div
@@ -136,7 +127,7 @@ export function AppLayout() {
                 className="btn btn-ghost btn-sm flex h-auto items-center gap-2.5 px-2 py-1"
               >
                 <div className="avatar placeholder">
-                  <div className="w-8 rounded-full bg-primary text-xs font-semibold text-white">
+                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-xs font-semibold text-white">
                     <span>{initials || 'ML'}</span>
                   </div>
                 </div>
