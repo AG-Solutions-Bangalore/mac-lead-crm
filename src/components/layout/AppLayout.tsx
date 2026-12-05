@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BarChart3,
-  Bell,
   ChevronDown,
   Home,
   KeyRound,
@@ -87,20 +86,20 @@ export function AppLayout() {
       <div className="drawer-content flex min-w-0 flex-col">
         {/* Top Navbar */}
         <header className="navbar sticky top-0 z-20 border-b border-base-300 bg-base-200 px-4 sm:px-6">
-          <div className="flex flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <label
               htmlFor="crm-drawer"
-              className="btn btn-ghost btn-square btn-sm lg:hidden"
+              className="btn btn-circle btn-sm shrink-0 border border-base-300 bg-base-100 text-base-content hover:bg-base-300 lg:hidden"
               aria-label="Open navigation"
             >
-              <Menu className="size-5" />
+              <Menu className="size-4 shrink-0" strokeWidth={2.2} />
             </label>
 
             <form
               onSubmit={handleSearchSubmit}
-              className="w-full max-w-md"
+              className="min-w-0 flex-1 max-w-md"
             >
-              <label className="input input-bordered input-sm flex w-full items-center gap-2 bg-base-100">
+              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
                 <Search className="size-4 opacity-60" />
                 <input
                   ref={searchRef}
@@ -108,40 +107,40 @@ export function AppLayout() {
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   placeholder="Search leads, customers, phone or email..."
-                  className="grow"
+                  className="grow text-sm"
                 />
-                <kbd className="kbd kbd-xs hidden sm:inline-flex">Ctrl + K</kbd>
+                
               </label>
             </form>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <ThemeToggle />
+          <div className="ml-2 flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle className="hidden sm:inline-flex" />
 
   
 
-            <div className="dropdown dropdown-end">
-              <div
-                tabIndex={0}
-                role="button"
-                className="btn btn-ghost btn-sm flex h-auto items-center gap-2.5 px-2 py-1"
-              >
+              <div className="dropdown dropdown-end">
+                <div
+                  tabIndex={0}
+                  role="button"
+                  className="btn btn-ghost flex h-auto items-center gap-2.5 px-2 py-1.5"
+                >
                 <div className="avatar placeholder">
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-xs font-semibold text-white">
+                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-sm font-semibold text-white">
                     <span>{initials || 'ML'}</span>
                   </div>
                 </div>
-                <div className="hidden text-left leading-tight sm:block">
-                  <p className="text-sm font-semibold">{displayName}</p>
-                  <p className="text-xs opacity-60">
-                    {user?.email || 'CRM User'}
-                  </p>
-                </div>
-                <ChevronDown className="size-4 opacity-60" />
+                  <div className="hidden text-left leading-tight sm:block">
+                    <p className="text-sm font-semibold">{displayName}</p>
+                    <p className="text-xs opacity-60">
+                      {user?.email || 'CRM User'}
+                    </p>
+                  </div>
+                  <ChevronDown className="size-4 opacity-60" />
               </div>
               <ul
                 tabIndex={0}
-                className="menu dropdown-content z-30 mt-2 w-52 rounded-box border border-base-300 bg-base-200 p-2 shadow-xl"
+                className="menu dropdown-content z-30 mt-3 w-64 rounded-box border border-base-300 bg-base-200 p-3 shadow-xl"
               >
                 <li className="menu-title">My Account</li>
                 <li>
@@ -197,21 +196,21 @@ export function AppLayout() {
           aria-label="Close sidebar"
           className="drawer-overlay"
         />
-        <div className="flex min-h-full w-60 flex-col justify-between border-r border-base-300 bg-base-200">
+            <div className="flex min-h-full w-54 flex-col justify-between border-r border-base-300 bg-base-200">
           <div>
-            <div className="flex items-center gap-3 px-5 py-5">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-base font-extrabold text-white shadow-sm">
+            <div className="flex items-center gap-4 px-6 py-6">
+              <div className="flex size-10 items-center justify-center rounded-full bg-primary text-xl font-extrabold text-white shadow-sm">
                 ML
               </div>
               <div className="leading-tight">
                 <p className="text-sm font-bold text-base-content">Mac Lead</p>
-                <p className="text-[11px] font-medium tracking-wider uppercase opacity-60">
+                <p className="text-sm font-medium tracking-wider uppercase opacity-60">
                   CRM
                 </p>
               </div>
             </div>
 
-            <ul className="menu w-full gap-1 px-3">
+            <ul className="menu w-full gap-2.5 px-5">
               {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
@@ -220,11 +219,11 @@ export function AppLayout() {
                     onClick={closeMobileDrawer}
                     className={({ isActive }) =>
                       isActive
-                        ? 'rounded-lg bg-primary font-semibold text-white'
-                        : 'rounded-lg text-base-content/75 hover:bg-base-300 hover:text-base-content'
+                        ? 'rounded-full bg-primary font-semibold text-white text-base py-2.5'
+                        : 'rounded-full text-base-content/75 hover:bg-base-300 hover:text-base-content text-base py-2.5'
                     }
                   >
-                    <Icon className="size-4 shrink-0" />
+                    <Icon className="size-5 shrink-0" />
                     <span>{label}</span>
                   </NavLink>
                 </li>

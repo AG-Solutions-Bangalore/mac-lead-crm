@@ -73,11 +73,15 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     <button
       type="button"
       onClick={toggleTheme}
-      className={`btn btn-ghost btn-circle btn-sm ${className}`}
+      className={`btn btn-circle btn-sm shrink-0 border border-base-300 bg-base-100 text-base-content hover:bg-base-300 ${className}`}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
     >
-      {isDark ? <Sun className="size-4 text-warning" /> : <Moon className="size-4" />}
+      {isDark ? (
+        <Sun className="size-4 shrink-0 text-warning" strokeWidth={2.2} />
+      ) : (
+        <Moon className="size-4 shrink-0 text-primary" strokeWidth={2.2} />
+      )}
     </button>
   )
 }

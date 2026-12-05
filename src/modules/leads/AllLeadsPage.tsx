@@ -137,13 +137,13 @@ export function AllLeadsPage() {
               statusFilter === item.status
                 ? 'border-primary ring-2 ring-primary/30'
                 : 'border-base-300'
-            }`}
+            } min-w-0`}
           >
-            <div className="card-body p-4">
-              <p className={`text-xs font-semibold ${item.text}`}>
+            <div className="card-body p-3">
+              <p className={`text-xs font-semibold truncate ${item.text}`}>
                 {item.label}
               </p>
-              <p className="mt-1 text-2xl font-bold">{item.count}</p>
+              <p className="mt-1 text-xl font-bold">{item.count}</p>
             </div>
           </button>
         ))}
@@ -151,58 +151,60 @@ export function AllLeadsPage() {
 
       {/* Filters Bar */}
       <div className="card border border-base-300 bg-base-200">
-        <div className="card-body flex-row flex-wrap items-center gap-3 p-4">
+        <div className="card-body flex flex-col sm:flex-row gap-3 p-4">
           <div className="flex items-center gap-1.5 text-sm font-semibold">
             <Filter className="size-4 text-primary" />
             <span>Filters</span>
           </div>
 
-          <input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search name, phone, email or city..."
-            className="input input-bordered input-sm w-full bg-base-100 sm:w-64"
-          />
+          <div className="flex flex-col sm:flex-row gap-2 w-full">
+            <input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Search name, phone, email or city..."
+              className="input input-bordered input-sm w-full sm:max-w-xs bg-base-100 min-w-0"
+            />
 
-          <select
-            value={sourceFilter}
-            onChange={(e) => {
-              setSourceFilter(e.target.value)
-              setPage(1)
-            }}
-            className="select select-bordered select-sm w-44 bg-base-100"
-          >
-            <option value="all">All Sources</option>
-            {sources.map((s) => (
-              <option key={String(s.id)} value={String(s.id)}>
-                {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-              </option>
-            ))}
-          </select>
+            <select
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value)
+                setPage(1)
+              }}
+              className="select select-bordered select-sm w-full sm:w-44 bg-base-100 min-w-0"
+            >
+              <option value="all">All Sources</option>
+              {sources.map((s) => (
+                <option key={String(s.id)} value={String(s.id)}>
+                  {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
+                </option>
+              ))}
+            </select>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value)
-              setPage(1)
-            }}
-            className="select select-bordered select-sm w-40 bg-base-100"
-          >
-            <option value="all">All Statuses</option>
-            {LEAD_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+              className="select select-bordered select-sm w-full sm:w-40 bg-base-100 min-w-0"
+            >
+              <option value="all">All Statuses</option>
+              {LEAD_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
             onClick={handleResetFilters}
-            className="btn btn-outline btn-sm ml-auto"
+            className="btn btn-outline btn-sm mt-3 sm:mt-0 sm:ml-auto"
           >
             <RotateCcw className="size-3.5" />
             Clear
