@@ -227,10 +227,10 @@ export function ReportsPage() {
               No leads found for the selected date range and status.
             </div>
           ) : (
-            <table className="table table-zebra">
+            <table className="table table-zebra table-sm">
               <thead>
                 <tr>
-                  <th>#</th>
+                  <th>Sl. No</th>
                   <th>Full Name</th>
                   <th>Phone</th>
                   <th>Email</th>
@@ -243,9 +243,9 @@ export function ReportsPage() {
                 </tr>
               </thead>
               <tbody>
-                {reportRows.map((lead) => (
+                {reportRows.map((lead, idx) => (
                   <tr key={String(lead.id)}>
-                    <td className="font-medium opacity-70">#{lead.id}</td>
+                    <td className="font-medium opacity-70">{idx + 1}</td>
                     <td className="font-medium">{lead.full_name}</td>
                     <td className="text-xs">{lead.phone_number || '—'}</td>
                     <td className="text-xs opacity-80">{lead.email || '—'}</td>

@@ -3,32 +3,32 @@ export const LEAD_STATUS_STYLES: Record<
   { badge: string; text: string; progress: string }
 > = {
   Pending: {
-    badge: 'badge-warning',
+    badge: 'badge-soft badge-warning',
     text: 'text-warning',
     progress: 'progress-warning',
   },
   Ongoing: {
-    badge: 'badge-info',
+    badge: 'badge-soft badge-info',
     text: 'text-info',
     progress: 'progress-info',
   },
   Approved: {
-    badge: 'badge-success',
+    badge: 'badge-soft badge-success',
     text: 'text-success',
     progress: 'progress-success',
   },
   Completed: {
-    badge: 'badge-primary',
+    badge: 'badge-soft badge-primary',
     text: 'text-primary',
     progress: 'progress-primary',
   },
   Cancel: {
-    badge: 'badge-error',
+    badge: 'badge-soft badge-error',
     text: 'text-error',
     progress: 'progress-error',
   },
   Canceled: {
-    badge: 'badge-error',
+    badge: 'badge-soft badge-error',
     text: 'text-error',
     progress: 'progress-error',
   },
@@ -40,9 +40,9 @@ export function getStatusStyle(status?: string) {
 
 export function getPlatformBadgeClass(platform?: string): string {
   const key = (platform ?? '').toLowerCase()
-  if (key.includes('website') || key.includes('web')) return 'badge-info'
-  if (key.includes('referral')) return 'badge-primary'
-  if (key.includes('campaign') || key.includes('ad')) return 'badge-secondary'
+  if (key.includes('website') || key.includes('web')) return 'badge-soft badge-info'
+  if (key.includes('referral')) return 'badge-soft badge-primary'
+  if (key.includes('campaign') || key.includes('ad')) return 'badge-soft badge-secondary'
   if (
     key.includes('social') ||
     key.includes('insta') ||
@@ -51,10 +51,10 @@ export function getPlatformBadgeClass(platform?: string): string {
     key.includes('facebook')
   ) {
     return key === 'fb' || key.includes('facebook')
-      ? 'badge-info'
-      : 'badge-accent'
+      ? 'badge-soft badge-info'
+      : 'badge-soft badge-accent'
   }
-  return 'badge-neutral'
+  return 'badge-soft badge-neutral'
 }
 
 export function formatProjectTimeline(value?: string): string {

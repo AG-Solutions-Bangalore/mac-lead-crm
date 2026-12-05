@@ -1,13 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
-  Eye,
   Filter,
   Mail,
-  Pencil,
   Phone,
   Plus,
   RotateCcw,
-  Trash2,
   Upload,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -19,6 +16,7 @@ import {
   getStatusStyle,
 } from '@/lib/status-config'
 import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
+import { LeadActionsMenu } from './components/LeadActionsMenu'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
 import { LeadStatusSelect } from './components/LeadStatusSelect'
 import {
@@ -228,7 +226,7 @@ export function AllLeadsPage() {
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="min-w-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-14">
               <span className="loading loading-spinner loading-md text-primary" />
@@ -238,133 +236,191 @@ export function AllLeadsPage() {
               No leads found matching your filters.
             </div>
           ) : (
-            <table className="table table-zebra">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Full Name</th>
-                  <th>Phone & Email</th>
-                  <th>City</th>
-                  <th>Platform</th>
-                  <th>Start Project</th>
-                  <th>Source</th>
-                  <th>Lead Date</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedLeads.map((lead) => {
-                  const initial = (lead.full_name || 'L')
-                    .trim()
-                    .charAt(0)
-                    .toUpperCase()
+            <>
+              {/* Mobile Card View */}
+              <div className="divide-y divide-base-300 md:hidden">
+                {paginatedLeads.map((lead, idx) => {
+                  const slNo = (leadsData?.from ?? 1) + idx
+                  const sourceLabel =
+                    lead.source_name ||
+                    sourceMap.get(String(lead.source_id)) ||
+                    lead.source_id
                   return (
-                    <tr key={String(lead.id)}>
-                      <td className="font-medium opacity-70">#{lead.id}</td>
-                      <td>
-                        <div className="flex items-center gap-2.5">
-                          <div className="avatar placeholder">
-                            <div className="w-8 rounded-full bg-primary/20 text-xs font-semibold text-primary">
-                              <span>{initial}</span>
-                            </div>
+                    <div key={String(lead.id)} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="badge badge-ghost badge-xs font-semibold">
+                              #{slNo}
+                            </span>
+                            <p className="truncate font-semibold text-base-content">
+                              {lead.full_name}
+                            </p>
                           </div>
-                          <span className="font-medium">{lead.full_name}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="space-y-0.5 text-xs">
-                          <div className="flex items-center gap-1.5">
-                            <Phone className="size-3 opacity-60" />
-                            <span>{lead.phone_number || '—'}</span>
+                          <div className="mt-1 space-y-0.5 text-xs opacity-80">
+                            <p className="flex items-center gap-1.5">
+                              <Phone className="size-3 shrink-0 opacity-60" />
+                              <span>{lead.phone_number || '—'}</span>
+                            </p>
+                            {lead.email ? (
+                              <p className="flex items-center gap-1.5 truncate">
+                                <Mail className="size-3 shrink-0 opacity-60" />
+                                <span className="truncate">{lead.email}</span>
+                              </p>
+                            ) : null}
                           </div>
-                          {lead.email ? (
-                            <div className="flex items-center gap-1.5 opacity-70">
-                              <Mail className="size-3" />
-                              <span className="max-w-[180px] truncate">
-                                {lead.email}
-                              </span>
-                            </div>
-                          ) : null}
                         </div>
-                      </td>
-                      <td>
-                        {lead.city ? (
-                          <span className="badge badge-info badge-sm">
-                            {lead.city}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        {lead.platform ? (
-                          <span
-                            className={`badge badge-sm ${getPlatformBadgeClass(lead.platform)}`}
-                          >
-                            {lead.platform}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="text-xs opacity-75">
-                        {formatProjectTimeline(lead.start_your_project)}
-                      </td>
-                      <td className="text-xs font-medium">
-                        {lead.source_name ||
-                          sourceMap.get(String(lead.source_id)) ||
-                          lead.source_id}
-                      </td>
-                      <td className="text-xs opacity-70">
-                        {lead.lead_date || '—'}
-                      </td>
-                      <td>
                         <LeadStatusSelect
                           leadId={lead.id}
                           status={lead.status}
                         />
-                      </td>
-                      <td className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                            onClick={() =>
-                              setDialogState({ id: lead.id, mode: 'view' })
-                            }
-                            aria-label="View lead"
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        {lead.city ? (
+                          <span className="badge badge-info badge-sm whitespace-nowrap">
+                            {lead.city}
+                          </span>
+                        ) : null}
+                        {lead.platform ? (
+                          <span
+                            className={`badge badge-sm whitespace-nowrap ${getPlatformBadgeClass(lead.platform)}`}
                           >
-                            <Eye className="size-4" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                            onClick={() =>
-                              setDialogState({ id: lead.id, mode: 'edit' })
-                            }
-                            aria-label="Edit lead"
-                          >
-                            <Pencil className="size-4" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square text-error"
-                            onClick={() =>
-                              handleDelete(lead.id, lead.full_name)
-                            }
-                            disabled={deleteMutation.isPending}
-                            aria-label="Delete lead"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                            {lead.platform}
+                          </span>
+                        ) : null}
+                        <span className="badge badge-outline badge-sm whitespace-nowrap">
+                          {sourceLabel}
+                        </span>
+                        {lead.start_your_project ? (
+                          <span className="opacity-75">
+                            • {formatProjectTimeline(lead.start_your_project)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-xs opacity-60">
+                          {lead.lead_date || '—'}
+                        </span>
+                        <LeadActionsMenu
+                          onView={() =>
+                            setDialogState({ id: lead.id, mode: 'view' })
+                          }
+                          onEdit={() =>
+                            setDialogState({ id: lead.id, mode: 'edit' })
+                          }
+                          onDelete={() => handleDelete(lead.id, lead.full_name)}
+                          isDeleting={deleteMutation.isPending}
+                        />
+                      </div>
+                    </div>
                   )
                 })}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="table table-zebra table-sm [&_td]:px-2.5 [&_th]:px-2.5">
+                  <thead>
+                    <tr>
+                      <th className="whitespace-nowrap">Sl. No</th>
+                      <th>Full Name</th>
+                      <th>Contact</th>
+                      <th>City</th>
+                      <th>Platform</th>
+                      <th>Timeline</th>
+                      <th>Source</th>
+                      <th className="whitespace-nowrap">Lead Date</th>
+                      <th>Status</th>
+                      <th className="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedLeads.map((lead, idx) => {
+                      const slNo = (leadsData?.from ?? 1) + idx
+                      return (
+                        <tr key={String(lead.id)}>
+                          <td className="font-medium whitespace-nowrap opacity-70">
+                            {slNo}
+                          </td>
+                          <td className="font-medium whitespace-nowrap">
+                            {lead.full_name}
+                          </td>
+                          <td>
+                            <div className="space-y-0.5 text-xs">
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                <Phone className="size-3 shrink-0 opacity-60" />
+                                <span>{lead.phone_number || '—'}</span>
+                              </div>
+                              {lead.email ? (
+                                <div className="flex items-center gap-1.5 opacity-70">
+                                  <Mail className="size-3 shrink-0" />
+                                  <span className="max-w-[160px] truncate">
+                                    {lead.email}
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td>
+                            {lead.city ? (
+                              <span className="badge badge-soft badge-info badge-sm max-w-[130px] truncate whitespace-nowrap">
+                                {lead.city}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td>
+                            {lead.platform ? (
+                              <span
+                                className={`badge badge-sm whitespace-nowrap ${getPlatformBadgeClass(lead.platform)}`}
+                              >
+                                {lead.platform}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="text-xs whitespace-nowrap opacity-75">
+                            {formatProjectTimeline(lead.start_your_project)}
+                          </td>
+                          <td className="text-xs font-medium whitespace-nowrap">
+                            {lead.source_name ||
+                              sourceMap.get(String(lead.source_id)) ||
+                              lead.source_id}
+                          </td>
+                          <td className="text-xs whitespace-nowrap opacity-70">
+                            {lead.lead_date || '—'}
+                          </td>
+                          <td>
+                            <LeadStatusSelect
+                              leadId={lead.id}
+                              status={lead.status}
+                            />
+                          </td>
+                          <td className="text-right">
+                            <LeadActionsMenu
+                              onView={() =>
+                                setDialogState({ id: lead.id, mode: 'view' })
+                              }
+                              onEdit={() =>
+                                setDialogState({ id: lead.id, mode: 'edit' })
+                              }
+                              onDelete={() =>
+                                handleDelete(lead.id, lead.full_name)
+                              }
+                              isDeleting={deleteMutation.isPending}
+                            />
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
 

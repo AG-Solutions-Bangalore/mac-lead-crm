@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Eye, Pencil, Plus, Upload } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { getPlatformBadgeClass, getStatusStyle } from '@/lib/status-config'
+import { LeadActionsMenu } from '@/modules/leads/components/LeadActionsMenu'
 import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
 import { LeadStatusSelect } from '@/modules/leads/components/LeadStatusSelect'
 import {
@@ -249,7 +250,7 @@ export function DashboardPage() {
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="min-w-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <span className="loading loading-spinner loading-md text-primary" />
@@ -259,90 +260,124 @@ export function DashboardPage() {
               No leads found in this status.
             </div>
           ) : (
-            <table className="table table-zebra">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Customer</th>
-                  <th>Phone</th>
-                  <th>Platform</th>
-                  <th>Status</th>
-                  <th>Lead Date</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleLeads.map((lead) => (
-                  <tr key={String(lead.id)}>
-                    <td className="font-medium opacity-70">#{lead.id}</td>
-                    <td>
-                      <div className="flex items-center gap-2.5">
-                        <div className="avatar placeholder">
-                          <div className="w-8 rounded-full bg-primary/20 text-xs font-semibold text-primary">
-                            <span>
-                              {(lead.full_name || 'L').charAt(0).toUpperCase()}
-                            </span>
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">
+            <>
+              {/* Mobile Card View */}
+              <div className="divide-y divide-base-300 md:hidden">
+                {visibleLeads.map((lead, idx) => (
+                  <div key={String(lead.id)} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="badge badge-ghost badge-xs font-semibold">
+                            #{idx + 1}
+                          </span>
+                          <p className="truncate font-semibold text-base-content">
                             {lead.full_name}
                           </p>
-                          {lead.city ? (
-                            <p className="text-xs opacity-60">{lead.city}</p>
-                          ) : null}
                         </div>
+                        <p className="mt-1 text-xs opacity-75">
+                          {lead.phone_number}
+                          {lead.city ? ` • ${lead.city}` : ''}
+                        </p>
                       </div>
-                    </td>
-                    <td className="text-xs">{lead.phone_number}</td>
-                    <td>
-                      {lead.platform ? (
-                        <span
-                          className={`badge badge-sm ${getPlatformBadgeClass(lead.platform)}`}
-                        >
-                          {lead.platform}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td>
                       <LeadStatusSelect
                         leadId={lead.id}
                         status={lead.status}
                       />
-                    </td>
-                    <td className="text-xs opacity-70">
-                      {lead.lead_date || '—'}
-                    </td>
-                    <td className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs btn-square"
-                          onClick={() =>
-                            setDialogState({ id: lead.id, mode: 'view' })
-                          }
-                          aria-label="View lead"
-                        >
-                          <Eye className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs btn-square"
-                          onClick={() =>
-                            setDialogState({ id: lead.id, mode: 'edit' })
-                          }
-                          aria-label="Edit lead"
-                        >
-                          <Pencil className="size-4" />
-                        </button>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <div className="flex items-center gap-2">
+                        {lead.platform ? (
+                          <span
+                            className={`badge badge-sm ${getPlatformBadgeClass(lead.platform)}`}
+                          >
+                            {lead.platform}
+                          </span>
+                        ) : null}
+                        <span className="text-xs opacity-60">
+                          {lead.lead_date || '—'}
+                        </span>
                       </div>
-                    </td>
-                  </tr>
+                      <LeadActionsMenu
+                        onView={() =>
+                          setDialogState({ id: lead.id, mode: 'view' })
+                        }
+                        onEdit={() =>
+                          setDialogState({ id: lead.id, mode: 'edit' })
+                        }
+                      />
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="table table-zebra table-sm">
+                  <thead>
+                    <tr>
+                      <th>Sl. No</th>
+                      <th>Customer</th>
+                      <th>Phone</th>
+                      <th>Platform</th>
+                      <th>Status</th>
+                      <th>Lead Date</th>
+                      <th className="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleLeads.map((lead, idx) => (
+                      <tr key={String(lead.id)}>
+                        <td className="font-medium opacity-70">{idx + 1}</td>
+                        <td>
+                          <div>
+                            <p className="text-sm font-medium whitespace-nowrap">
+                              {lead.full_name}
+                            </p>
+                            {lead.city ? (
+                              <p className="text-xs opacity-60">{lead.city}</p>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="text-xs whitespace-nowrap">
+                          {lead.phone_number}
+                        </td>
+                        <td>
+                          {lead.platform ? (
+                            <span
+                              className={`badge badge-sm whitespace-nowrap ${getPlatformBadgeClass(lead.platform)}`}
+                            >
+                              {lead.platform}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td>
+                          <LeadStatusSelect
+                            leadId={lead.id}
+                            status={lead.status}
+                          />
+                        </td>
+                        <td className="text-xs whitespace-nowrap opacity-70">
+                          {lead.lead_date || '—'}
+                        </td>
+                        <td className="text-right">
+                          <LeadActionsMenu
+                            onView={() =>
+                              setDialogState({ id: lead.id, mode: 'view' })
+                            }
+                            onEdit={() =>
+                              setDialogState({ id: lead.id, mode: 'edit' })
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>
