@@ -1,5 +1,6 @@
 import type { CellObject, WorkSheet } from 'xlsx-js-style'
 import { formatProjectTimeline } from '@/lib/status-config'
+import { leadApi, type LeadsQueryParams } from '@/modules/leads/api/leadApi'
 import {
   getTopPlatforms,
   resolveSourceName,
@@ -7,7 +8,7 @@ import {
 } from '@/modules/leads/lib/lead-summary'
 import type { ActiveSource, LeadRecord } from '@/types/lead'
 
-interface ExportLeadsOptions {
+export interface ExportLeadsOptions {
   rows: LeadRecord[]
   sources: ActiveSource[]
   filename: string
@@ -15,28 +16,29 @@ interface ExportLeadsOptions {
   fromDate?: string
   toDate?: string
   statusFilter?: string
+  scopeLabel?: string
 }
 
-const EXCEL_COLUMNS = [
+const REPORT_COLUMNS = [
   'Sl. No',
-  'Lead ID',
+  'Lead Code',
   'Full Name',
   'Phone Number',
-  'Email',
+  'Email Address',
   'City',
   'Platform',
-  'Source',
-  'Start Your Project',
+  'Lead Source',
+  'Project Timeline',
   'Lead Date',
   'Status',
   'Remarks',
 ] as const
 
-const THIN_BORDER = {
-  top: { style: 'thin', color: { rgb: 'E2E8F0' } },
-  bottom: { style: 'thin', color: { rgb: 'E2E8F0' } },
-  left: { style: 'thin', color: { rgb: 'E2E8F0' } },
-  right: { style: 'thin', color: { rgb: 'E2E8F0' } },
+const GRID_BORDER = {
+  top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  right: { style: 'thin', color: { rgb: 'CBD5E1' } },
 } as const
 
 const STATUS_EXCEL_TONES: Record<string, { fill: string; font: string }> = {
@@ -62,10 +64,30 @@ function getPlatformExcelTone(platform?: string): {
   if (key.includes('campaign') || key.includes('ad')) {
     return { fill: 'FEE2E2', font: 'DC2626' }
   }
-  if (key.includes('social') || key.includes('insta') || key === 'ig') {
+  if (key.includes('insta') || key === 'ig') {
+    return { fill: 'FCE7F3', font: 'BE185D' }
+  }
+  if (key.includes('social')) {
     return { fill: 'E0F2FE', font: '0369A1' }
   }
+  if (key.includes('whatsapp') || key.includes('direct')) {
+    return { fill: 'DCFCE7', font: '15803D' }
+  }
   return { fill: 'F1F5F9', font: '334155' }
+}
+
+function getTimelineExcelTone(timeline?: string): {
+  fill: string
+  font: string
+} | null {
+  const key = (timeline ?? '').toLowerCase()
+  if (key.includes('immediate') || key.includes('week')) {
+    return { fill: 'FEF9C3', font: '854D0E' }
+  }
+  if (key.includes('1 month') || key.includes('within_1_month')) {
+    return { fill: 'E0F2FE', font: '0369A1' }
+  }
+  return null
 }
 
 /** Formats ISO date strings into readable report dates such as "Dec 05, 2026". */
@@ -88,7 +110,18 @@ function formatLeadCode(id: LeadRecord['id']): string {
   return `#${String(id)}`
 }
 
-function normalizeRowValues(lead: LeadRecord, index: number, sources: ActiveSource[]) {
+function formatPlatformLabel(platform?: string): string {
+  if (!platform?.trim()) return '—'
+  return platform
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
+
+function normalizeRowValues(
+  lead: LeadRecord,
+  index: number,
+  sources: ActiveSource[],
+): Array<string | number> {
   return [
     index + 1,
     formatLeadCode(lead.id),
@@ -96,7 +129,7 @@ function normalizeRowValues(lead: LeadRecord, index: number, sources: ActiveSour
     lead.phone_number || '—',
     lead.email || '—',
     lead.city || '—',
-    lead.platform || '—',
+    formatPlatformLabel(lead.platform),
     resolveSourceName(lead, sources),
     formatProjectTimeline(lead.start_your_project),
     formatExportDate(lead.lead_date),
@@ -105,23 +138,104 @@ function normalizeRowValues(lead: LeadRecord, index: number, sources: ActiveSour
   ]
 }
 
-/** Downloads a UTF-8 BOM formatted CSV with clean human-readable dates, timelines, and sources. */
+function groupFieldCounts(
+  rows: LeadRecord[],
+  getter: (lead: LeadRecord) => string,
+  limit = 10,
+): Array<[string, number]> {
+  const map = new Map<string, number>()
+  for (const row of rows) {
+    const label = getter(row).trim() || 'Unspecified'
+    if (label === '—') continue
+    map.set(label, (map.get(label) ?? 0) + 1)
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+}
+
+function formatShare(count: number, total: number): string {
+  if (!total) return '0%'
+  return `${Math.round((count / total) * 1000) / 10}%`
+}
+
+function buildTextBar(count: number, total: number): string {
+  if (!total) return '░░░░░░░░░░ 0%'
+  const filled = Math.max(
+    count > 0 ? 1 : 0,
+    Math.round((count / total) * 10),
+  )
+  return `${'█'.repeat(filled)}${'░'.repeat(10 - filled)} ${formatShare(count, total)}`
+}
+
+/** Downloads a structured UTF-8 BOM CSV with executive summary header and breakdown footer. */
 export function exportLeadsCsv({
   rows,
   sources,
   filename,
+  title = 'Mac Lead CRM — Lead Report',
+  fromDate,
+  toDate,
+  statusFilter = 'All Statuses',
+  scopeLabel,
 }: ExportLeadsOptions) {
   if (rows.length === 0) return
+
+  const counts = summarizeLeadStatuses(rows)
+  const generatedAt = new Date().toLocaleString('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const rangeText =
+    fromDate && toDate
+      ? `${formatExportDate(fromDate)} to ${formatExportDate(toDate)}`
+      : scopeLabel || 'Filtered Leads'
 
   const escapeCsvCell = (val: unknown) => {
     const text = String(val ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')
     return `"${text}"`
   }
 
+  const csvRow = (cells: Array<string | number>) =>
+    cells.map(escapeCsvCell).join(',')
+
+  const platformSummary = getTopPlatforms(rows, 8)
+  const statusRows: Array<[string, number]> = [
+    ['Pending', counts.Pending],
+    ['Ongoing', counts.Ongoing],
+    ['Approved', counts.Approved],
+    ['Completed', counts.Completed],
+    ['Cancel', counts.Cancel],
+  ]
+
   const lines = [
-    EXCEL_COLUMNS.map(escapeCsvCell).join(','),
-    ...rows.map((lead, idx) =>
-      normalizeRowValues(lead, idx, sources).map(escapeCsvCell).join(','),
+    csvRow([title.toUpperCase(), `Generated: ${generatedAt}`]),
+    csvRow([
+      `Scope: ${rangeText}`,
+      `Status Filter: ${statusFilter === 'all' || !statusFilter ? 'All Statuses' : statusFilter}`,
+      `Total Records: ${counts.All}`,
+      `Pending: ${counts.Pending}`,
+      `Ongoing: ${counts.Ongoing}`,
+      `Approved: ${counts.Approved}`,
+      `Completed: ${counts.Completed}`,
+      `Cancel: ${counts.Cancel}`,
+    ]),
+    '',
+    csvRow([...REPORT_COLUMNS]),
+    ...rows.map((lead, idx) => csvRow(normalizeRowValues(lead, idx, sources))),
+    '',
+    csvRow(['STATUS SUMMARY', 'Lead Count', 'Share (%)']),
+    ...statusRows.map(([label, count]) =>
+      csvRow([label, count, formatShare(count, rows.length)]),
+    ),
+    csvRow(['Total', counts.All, '100%']),
+    '',
+    csvRow(['PLATFORM SUMMARY', 'Lead Count', 'Share (%)']),
+    ...platformSummary.map(([platform, count]) =>
+      csvRow([formatPlatformLabel(platform), count, formatShare(count, rows.length)]),
     ),
   ]
 
@@ -150,7 +264,7 @@ function setStyledCell(
   }
 }
 
-/** Dynamically generates a color-coded multi-sheet `.xlsx` workbook via xlsx-js-style. */
+/** Dynamically generates a colorful 3-sheet `.xlsx` workbook via xlsx-js-style. */
 export async function exportLeadsExcel({
   rows,
   sources,
@@ -159,6 +273,7 @@ export async function exportLeadsExcel({
   fromDate,
   toDate,
   statusFilter = 'All Statuses',
+  scopeLabel,
 }: ExportLeadsOptions) {
   if (rows.length === 0) return
 
@@ -177,123 +292,145 @@ export async function exportLeadsExcel({
   const rangeText =
     fromDate && toDate
       ? `${formatExportDate(fromDate)} to ${formatExportDate(toDate)}`
-      : 'All Dates'
-  const statusLabel = statusFilter === 'all' || !statusFilter ? 'All Statuses' : statusFilter
+      : scopeLabel || 'Filtered Leads'
+  const statusLabel =
+    statusFilter === 'all' || !statusFilter ? 'All Statuses' : statusFilter
 
-  const sheetData: Array<Array<string | number>> = [
-    [title],
-    [
-      `Date Range: ${rangeText}   •   Status: ${statusLabel}   •   Total Leads: ${rows.length}   •   Generated: ${generatedAt}`,
-    ],
+  // ---------- SHEET 1: LEAD DIRECTORY ----------
+  const bannerText = `${title.toUpperCase()}  •  EXECUTIVE SHEET`
+  const subtitleText = `Scope: ${rangeText}   |   Status Filter: ${statusLabel}   |   Records: ${rows.length}   |   Exported: ${generatedAt}`
+
+  const kpiCards = [
+    { label: 'ALL LEADS', count: counts.All, fill: 'EDE9FE', font: '5B21B6' },
+    { label: 'PENDING', count: counts.Pending, fill: 'FEF3C7', font: 'B45309' },
+    { label: 'ONGOING', count: counts.Ongoing, fill: 'DBEAFE', font: '1D4ED8' },
+    { label: 'APPROVED', count: counts.Approved, fill: 'DCFCE7', font: '15803D' },
+    { label: 'COMPLETED', count: counts.Completed, fill: 'F3E8FF', font: '7C3AED' },
+    { label: 'CANCELED', count: counts.Cancel, fill: 'FEE2E2', font: 'B91C1C' },
+  ]
+
+  const directoryRows: Array<Array<string | number>> = [
+    [bannerText],
+    [subtitleText],
     [],
-    [
-      'Total Leads',
-      counts.All,
-      'Pending',
-      counts.Pending,
-      'Ongoing',
-      counts.Ongoing,
-      'Approved',
-      counts.Approved,
-      'Completed',
-      counts.Completed,
-      'Cancel',
-      counts.Cancel,
-    ],
+    kpiCards.flatMap((c) => [c.label, '']),
+    kpiCards.flatMap((c) => [`${c.count}  (${formatShare(c.count, rows.length)})`, '']),
     [],
-    [...EXCEL_COLUMNS],
+    [...REPORT_COLUMNS],
     ...rows.map((lead, idx) => normalizeRowValues(lead, idx, sources)),
+    ['', '', 'TOTAL RECORDS', rows.length, '', '', '', '', '', '', '', ''],
   ]
 
-  const ws = XLSX.utils.aoa_to_sheet(sheetData)
+  const ws = XLSX.utils.aoa_to_sheet(directoryRows)
 
-  // Merge banner and subtitle across all 12 table columns
   ws['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: EXCEL_COLUMNS.length - 1 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: EXCEL_COLUMNS.length - 1 } },
+    { s: { r: 0, c: 0 }, e: { r: 0, c: REPORT_COLUMNS.length - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: REPORT_COLUMNS.length - 1 } },
+    // Merge each 2-column KPI card label & value
+    ...kpiCards.flatMap((_, idx) => [
+      { s: { r: 3, c: idx * 2 }, e: { r: 3, c: idx * 2 + 1 } },
+      { s: { r: 4, c: idx * 2 }, e: { r: 4, c: idx * 2 + 1 } },
+    ]),
   ]
 
-  // Style banner row (row 0) and metadata row (row 1)
-  for (let c = 0; c < EXCEL_COLUMNS.length; c += 1) {
-    const bannerAddr = XLSX.utils.encode_cell({ r: 0, c })
-    setStyledCell(ws, bannerAddr, c === 0 ? title : '', {
-      fill: { fgColor: { rgb: '5B21B6' } },
-      font: { name: 'Calibri', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
-      alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
-    })
-
-    const subAddr = XLSX.utils.encode_cell({ r: 1, c })
+  for (let c = 0; c < REPORT_COLUMNS.length; c += 1) {
     setStyledCell(
       ws,
-      subAddr,
-      c === 0
-        ? `Date Range: ${rangeText}   •   Status: ${statusLabel}   •   Total Leads: ${rows.length}   •   Generated: ${generatedAt}`
-        : '',
+      XLSX.utils.encode_cell({ r: 0, c }),
+      c === 0 ? bannerText : '',
       {
-        fill: { fgColor: { rgb: 'F3E8FF' } },
-        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '4C1D95' } },
+        fill: { fgColor: { rgb: '4338CA' } },
+        font: { name: 'Calibri', sz: 15, bold: true, color: { rgb: 'FFFFFF' } },
         alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
-        border: {
-          bottom: { style: 'thin', color: { rgb: 'DDD6FE' } },
-        },
+      },
+    )
+
+    setStyledCell(
+      ws,
+      XLSX.utils.encode_cell({ r: 1, c }),
+      c === 0 ? subtitleText : '',
+      {
+        fill: { fgColor: { rgb: 'EEF2FF' } },
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '3730A3' } },
+        alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+        border: { bottom: { style: 'medium', color: { rgb: 'C7D2FE' } } },
       },
     )
   }
 
-  // Style KPI summary strip (row 3)
-  const kpiPairs: Array<{ label: string; value: number; fill: string; font: string }> = [
-    { label: 'Total Leads', value: counts.All, fill: 'F3E8FF', font: '6D28D9' },
-    { label: 'Pending', value: counts.Pending, fill: 'FEF3C7', font: 'B45309' },
-    { label: 'Ongoing', value: counts.Ongoing, fill: 'DBEAFE', font: '1D4ED8' },
-    { label: 'Approved', value: counts.Approved, fill: 'DCFCE7', font: '15803D' },
-    { label: 'Completed', value: counts.Completed, fill: 'EDE9FE', font: '6D28D9' },
-    { label: 'Cancel', value: counts.Cancel, fill: 'FEE2E2', font: 'B91C1C' },
-  ]
-  kpiPairs.forEach((kpi, idx) => {
-    const labelCol = idx * 2
-    const valCol = labelCol + 1
-    setStyledCell(ws, XLSX.utils.encode_cell({ r: 3, c: labelCol }), kpi.label, {
-      fill: { fgColor: { rgb: kpi.fill } },
-      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: kpi.font } },
-      alignment: { horizontal: 'right', vertical: 'center' },
-      border: THIN_BORDER,
-    })
-    setStyledCell(ws, XLSX.utils.encode_cell({ r: 3, c: valCol }), kpi.value, {
-      fill: { fgColor: { rgb: kpi.fill } },
-      font: { name: 'Calibri', sz: 12, bold: true, color: { rgb: kpi.font } },
-      alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
-      border: THIN_BORDER,
-    })
+  // Style 2-row KPI scorecards (rows 3 & 4)
+  kpiCards.forEach((kpi, idx) => {
+    for (const colOffset of [0, 1]) {
+      const c = idx * 2 + colOffset
+      setStyledCell(
+        ws,
+        XLSX.utils.encode_cell({ r: 3, c }),
+        colOffset === 0 ? kpi.label : '',
+        {
+          fill: { fgColor: { rgb: kpi.fill } },
+          font: { name: 'Calibri', sz: 9, bold: true, color: { rgb: kpi.font } },
+          alignment: { horizontal: 'center', vertical: 'bottom' },
+          border: {
+            top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            right: { style: 'thin', color: { rgb: 'CBD5E1' } },
+          },
+        },
+      )
+      setStyledCell(
+        ws,
+        XLSX.utils.encode_cell({ r: 4, c }),
+        colOffset === 0
+          ? `${kpi.count}  (${formatShare(kpi.count, rows.length)})`
+          : '',
+        {
+          fill: { fgColor: { rgb: kpi.fill } },
+          font: { name: 'Calibri', sz: 12, bold: true, color: { rgb: kpi.font } },
+          alignment: { horizontal: 'center', vertical: 'top' },
+          border: {
+            bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            right: { style: 'thin', color: { rgb: 'CBD5E1' } },
+          },
+        },
+      )
+    }
   })
 
-  // Style table headers (row 5)
-  EXCEL_COLUMNS.forEach((colLabel, c) => {
-    const addr = XLSX.utils.encode_cell({ r: 5, c })
-    setStyledCell(ws, addr, colLabel, {
-      fill: { fgColor: { rgb: '4C1D95' } },
+  // Table header row (row 6)
+  REPORT_COLUMNS.forEach((colLabel, c) => {
+    setStyledCell(ws, XLSX.utils.encode_cell({ r: 6, c }), colLabel, {
+      fill: { fgColor: { rgb: '312E81' } },
       font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
       alignment: {
-        horizontal: c === 0 || c === 1 || c === 9 || c === 10 ? 'center' : 'left',
+        horizontal:
+          c === 0 || c === 1 || c === 6 || c === 9 || c === 10
+            ? 'center'
+            : 'left',
         vertical: 'center',
       },
       border: {
-        top: { style: 'thin', color: { rgb: '4C1D95' } },
-        bottom: { style: 'medium', color: { rgb: '3B0764' } },
-        left: { style: 'thin', color: { rgb: '6D28D9' } },
-        right: { style: 'thin', color: { rgb: '6D28D9' } },
+        top: { style: 'thin', color: { rgb: '312E81' } },
+        bottom: { style: 'medium', color: { rgb: '6366F1' } },
+        left: { style: 'thin', color: { rgb: '4338CA' } },
+        right: { style: 'thin', color: { rgb: '4338CA' } },
       },
     })
   })
 
-  // Style data rows (row 6+)
+  // Enable Excel AutoFilter across the data header & rows
+  const lastDataRowNumber = 7 + rows.length
+  ws['!autofilter'] = { ref: `A7:L${lastDataRowNumber}` }
+
+  // Style data rows (row 7+)
   rows.forEach((lead, rowIdx) => {
-    const r = 6 + rowIdx
+    const r = 7 + rowIdx
     const zebraFill = rowIdx % 2 === 1 ? 'F8FAFC' : 'FFFFFF'
     const rowValues = normalizeRowValues(lead, rowIdx, sources)
 
     rowValues.forEach((val, c) => {
       const addr = XLSX.utils.encode_cell({ r, c })
-      const baseStyle: NonNullable<CellObject['s']> = {
+      const style: NonNullable<CellObject['s']> = {
         fill: { fgColor: { rgb: zebraFill } },
         font: {
           name: 'Calibri',
@@ -302,207 +439,524 @@ export async function exportLeadsExcel({
           color: { rgb: c === 2 ? '0F172A' : '334155' },
         },
         alignment: {
-          horizontal: c === 0 || c === 1 || c === 9 || c === 10 ? 'center' : 'left',
+          horizontal:
+            c === 0 || c === 1 || c === 6 || c === 9 || c === 10
+              ? 'center'
+              : 'left',
           vertical: 'center',
           wrapText: c === 11,
         },
-        border: THIN_BORDER,
+        border: GRID_BORDER,
       }
 
-      if (c === 5 && lead.city) {
-        baseStyle.fill = { fgColor: { rgb: 'EFF6FF' } }
-        baseStyle.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: '1D4ED8' } }
+      if (c === 1) {
+        style.fill = { fgColor: { rgb: 'F1F5F9' } }
+        style.font = { name: 'Calibri', sz: 9.5, bold: true, color: { rgb: '475569' } }
+      } else if (c === 5 && lead.city) {
+        style.fill = { fgColor: { rgb: 'E0F2FE' } }
+        style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0369A1' } }
       } else if (c === 6 && lead.platform) {
         const tone = getPlatformExcelTone(lead.platform)
-        baseStyle.fill = { fgColor: { rgb: tone.fill } }
-        baseStyle.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
+        style.fill = { fgColor: { rgb: tone.fill } }
+        style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
+      } else if (c === 7 && val !== '—') {
+        style.fill = { fgColor: { rgb: 'F5F3FF' } }
+        style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: '5B21B6' } }
+      } else if (c === 8) {
+        const tone = getTimelineExcelTone(lead.start_your_project)
+        if (tone) {
+          style.fill = { fgColor: { rgb: tone.fill } }
+          style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
+        }
       } else if (c === 10) {
         const tone = STATUS_EXCEL_TONES[lead.status] ?? STATUS_EXCEL_TONES.Pending
-        baseStyle.fill = { fgColor: { rgb: tone.fill } }
-        baseStyle.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
+        style.fill = { fgColor: { rgb: tone.fill } }
+        style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
       }
 
-      setStyledCell(ws, addr, val, baseStyle)
+      setStyledCell(ws, addr, val, style)
     })
   })
 
-  // Auto-calculate clean column widths and row heights
-  const maxLengths = EXCEL_COLUMNS.map((h) => h.length + 3)
+  // Footer summary row
+  const footerRowIndex = 7 + rows.length
+  for (let c = 0; c < REPORT_COLUMNS.length; c += 1) {
+    const val = c === 2 ? 'TOTAL EXPORTED LEADS' : c === 3 ? rows.length : ''
+    setStyledCell(ws, XLSX.utils.encode_cell({ r: footerRowIndex, c }), val, {
+      fill: { fgColor: { rgb: 'EEF2FF' } },
+      font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '312E81' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+      border: {
+        top: { style: 'medium', color: { rgb: '6366F1' } },
+        bottom: { style: 'thin', color: { rgb: 'C7D2FE' } },
+      },
+    })
+  }
+
+  const maxLengths = REPORT_COLUMNS.map((h) => h.length + 4)
   rows.forEach((lead, idx) => {
-    const vals = normalizeRowValues(lead, idx, sources)
-    vals.forEach((v, c) => {
-      maxLengths[c] = Math.max(maxLengths[c], String(v ?? '').length + 3)
+    normalizeRowValues(lead, idx, sources).forEach((v, c) => {
+      maxLengths[c] = Math.max(maxLengths[c], String(v ?? '').length + 4)
     })
   })
   ws['!cols'] = maxLengths.map((len, idx) => ({
-    wch: Math.min(idx === 11 ? 38 : 30, Math.max(idx === 0 ? 9 : 13, len)),
+    wch: Math.min(idx === 11 ? 40 : 30, Math.max(idx === 0 ? 9 : 14, len)),
   }))
   ws['!rows'] = [
-    { hpt: 32 },
+    { hpt: 36 },
     { hpt: 22 },
+    { hpt: 8 },
+    { hpt: 20 },
+    { hpt: 24 },
     { hpt: 10 },
+    { hpt: 28 },
+    ...rows.map(() => ({ hpt: 23 })),
     { hpt: 26 },
-    { hpt: 10 },
-    { hpt: 26 },
-    ...rows.map(() => ({ hpt: 22 })),
   ]
 
-  // Second worksheet: Status & Platform Summary
+  // ---------- SHEET 2: EXECUTIVE SUMMARY ----------
   const platformRows = getTopPlatforms(rows, 10)
-  const summaryRows: Array<Array<string | number>> = [
-    ['Lead Summary Breakdown'],
-    [`Period: ${rangeText}`],
+  const sourceRows = groupFieldCounts(rows, (l) => resolveSourceName(l, sources))
+  const cityRows = groupFieldCounts(rows, (l) => l.city ?? '')
+
+  const statusBreakdownRows: Array<{ label: string; count: number }> = [
+    { label: 'Pending', count: counts.Pending },
+    { label: 'Ongoing', count: counts.Ongoing },
+    { label: 'Approved', count: counts.Approved },
+    { label: 'Completed', count: counts.Completed },
+    { label: 'Cancel', count: counts.Cancel },
+  ]
+
+  const summarySheetData: Array<Array<string | number>> = [
+    ['MAC LEAD CRM  •  ANALYTICS & BREAKDOWN SUMMARY'],
+    [`Scope: ${rangeText}   |   Total Leads: ${counts.All}   |   Generated: ${generatedAt}`],
     [],
-    ['Status', 'Lead Count', 'Share (%)'],
-    ...(['Pending', 'Ongoing', 'Approved', 'Completed', 'Cancel'] as const).map(
-      (s) => {
-        const count =
-          s === 'Pending'
-            ? counts.Pending
-            : s === 'Ongoing'
-              ? counts.Ongoing
-              : s === 'Approved'
-                ? counts.Approved
-                : s === 'Completed'
-                  ? counts.Completed
-                  : counts.Cancel
-        const pct = rows.length ? `${Math.round((count / rows.length) * 1000) / 10}%` : '0%'
-        return [s, count, pct]
-      },
-    ),
-    ['Total', counts.All, '100%'],
+    ['STATUS DISTRIBUTION', 'Lead Count', 'Share (%)', 'Visual Volume'],
+    ...statusBreakdownRows.map((s) => [
+      s.label,
+      s.count,
+      formatShare(s.count, rows.length),
+      buildTextBar(s.count, rows.length),
+    ]),
+    ['Total', counts.All, '100%', '██████████ 100%'],
     [],
-    ['Top Platforms', 'Lead Count', 'Share (%)'],
+    ['PLATFORM BREAKDOWN', 'Lead Count', 'Share (%)', 'Visual Volume'],
     ...platformRows.map(([platform, count]) => [
-      platform,
+      formatPlatformLabel(platform),
       count,
-      rows.length ? `${Math.round((count / rows.length) * 1000) / 10}%` : '0%',
+      formatShare(count, rows.length),
+      buildTextBar(count, rows.length),
+    ]),
+    [],
+    ['SOURCE BREAKDOWN', 'Lead Count', 'Share (%)', 'Visual Volume'],
+    ...sourceRows.map(([src, count]) => [
+      src,
+      count,
+      formatShare(count, rows.length),
+      buildTextBar(count, rows.length),
+    ]),
+    [],
+    ['TOP CITIES', 'Lead Count', 'Share (%)', 'Visual Volume'],
+    ...cityRows.map(([city, count]) => [
+      city,
+      count,
+      formatShare(count, rows.length),
+      buildTextBar(count, rows.length),
     ]),
   ]
 
-  const summaryWs = XLSX.utils.aoa_to_sheet(summaryRows)
+  const summaryWs = XLSX.utils.aoa_to_sheet(summarySheetData)
   summaryWs['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 2 } },
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
   ]
-  for (let c = 0; c < 3; c += 1) {
+  for (let c = 0; c < 4; c += 1) {
     setStyledCell(
       summaryWs,
       XLSX.utils.encode_cell({ r: 0, c }),
-      c === 0 ? 'Lead Summary Breakdown' : '',
+      c === 0 ? 'MAC LEAD CRM  •  ANALYTICS & BREAKDOWN SUMMARY' : '',
       {
-        fill: { fgColor: { rgb: '5B21B6' } },
-        font: { name: 'Calibri', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '4338CA' } },
+        font: { name: 'Calibri', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
         alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
       },
     )
     setStyledCell(
       summaryWs,
       XLSX.utils.encode_cell({ r: 1, c }),
-      c === 0 ? `Period: ${rangeText}` : '',
+      c === 0
+        ? `Scope: ${rangeText}   |   Total Leads: ${counts.All}   |   Generated: ${generatedAt}`
+        : '',
       {
-        fill: { fgColor: { rgb: 'F3E8FF' } },
-        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '4C1D95' } },
+        fill: { fgColor: { rgb: 'EEF2FF' } },
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '3730A3' } },
         alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
       },
     )
   }
 
-  // Style section headers on summary sheet (row 3 and row 11)
-  const platformHeaderRow = 11
-  ;[3, platformHeaderRow].forEach((headerRow) => {
-    const labels =
-      headerRow === 3
-        ? ['Status', 'Lead Count', 'Share (%)']
-        : ['Top Platforms', 'Lead Count', 'Share (%)']
-    labels.forEach((label, c) => {
-      setStyledCell(summaryWs, XLSX.utils.encode_cell({ r: headerRow, c }), label, {
-        fill: { fgColor: { rgb: '4C1D95' } },
+  const styleSummaryHeader = (rowIndex: number, headers: string[]) => {
+    headers.forEach((h, c) => {
+      setStyledCell(summaryWs, XLSX.utils.encode_cell({ r: rowIndex, c }), h, {
+        fill: { fgColor: { rgb: '312E81' } },
         font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
-        alignment: { horizontal: c === 0 ? 'left' : 'center', vertical: 'center' },
-        border: THIN_BORDER,
+        alignment: { horizontal: c === 0 || c === 3 ? 'left' : 'center', vertical: 'center' },
+        border: GRID_BORDER,
       })
     })
-  })
+  }
 
-  // Style status summary rows (rows 4..8) and Total (row 9)
-  ;(['Pending', 'Ongoing', 'Approved', 'Completed', 'Cancel'] as const).forEach(
-    (s, idx) => {
-      const r = 4 + idx
-      const tone = STATUS_EXCEL_TONES[s]
-      const count = summaryRows[r][1]
-      const pct = summaryRows[r][2]
-      setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 0 }), s, {
-        fill: { fgColor: { rgb: tone.fill } },
-        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } },
-        alignment: { horizontal: 'left', vertical: 'center' },
-        border: THIN_BORDER,
-      })
-      setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 1 }), count, {
-        fill: { fgColor: { rgb: 'FFFFFF' } },
-        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: THIN_BORDER,
-      })
-      setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 2 }), pct, {
-        fill: { fgColor: { rgb: 'FFFFFF' } },
-        font: { name: 'Calibri', sz: 10, color: { rgb: '475569' } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: THIN_BORDER,
-      })
-    },
-  )
-
-  setStyledCell(summaryWs, XLSX.utils.encode_cell({ r: 9, c: 0 }), 'Total', {
-    fill: { fgColor: { rgb: 'F3E8FF' } },
-    font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '4C1D95' } },
-    alignment: { horizontal: 'left', vertical: 'center' },
-    border: THIN_BORDER,
-  })
-  setStyledCell(summaryWs, XLSX.utils.encode_cell({ r: 9, c: 1 }), counts.All, {
-    fill: { fgColor: { rgb: 'F3E8FF' } },
-    font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '4C1D95' } },
-    alignment: { horizontal: 'center', vertical: 'center' },
-    border: THIN_BORDER,
-  })
-  setStyledCell(summaryWs, XLSX.utils.encode_cell({ r: 9, c: 2 }), '100%', {
-    fill: { fgColor: { rgb: 'F3E8FF' } },
-    font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '4C1D95' } },
-    alignment: { horizontal: 'center', vertical: 'center' },
-    border: THIN_BORDER,
-  })
-
-  platformRows.forEach(([platform, count], idx) => {
-    const r = platformHeaderRow + 1 + idx
-    const tone = getPlatformExcelTone(platform)
-    const pct = rows.length ? `${Math.round((count / rows.length) * 1000) / 10}%` : '0%'
-    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 0 }), platform, {
+  // Section 1: Status (header row 3, rows 4..8, total row 9)
+  styleSummaryHeader(3, ['STATUS DISTRIBUTION', 'Lead Count', 'Share (%)', 'Visual Volume'])
+  statusBreakdownRows.forEach((s, idx) => {
+    const r = 4 + idx
+    const tone = STATUS_EXCEL_TONES[s.label] ?? STATUS_EXCEL_TONES.Pending
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 0 }), s.label, {
       fill: { fgColor: { rgb: tone.fill } },
       font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } },
       alignment: { horizontal: 'left', vertical: 'center' },
-      border: THIN_BORDER,
+      border: GRID_BORDER,
+    })
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 1 }), s.count, {
+      fill: { fgColor: { rgb: 'FFFFFF' } },
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
+      alignment: { horizontal: 'center', vertical: 'center' },
+      border: GRID_BORDER,
+    })
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 2 }),
+      formatShare(s.count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'FFFFFF' } },
+        font: { name: 'Calibri', sz: 10, color: { rgb: '475569' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 3 }),
+      buildTextBar(s.count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'F8FAFC' } },
+        font: { name: 'Consolas', sz: 9.5, bold: true, color: { rgb: tone.font } },
+        alignment: { horizontal: 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+  })
+  ;(['Total', counts.All, '100%', '██████████ 100%'] as const).forEach((val, c) => {
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r: 9, c }), val, {
+      fill: { fgColor: { rgb: 'EEF2FF' } },
+      font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '312E81' } },
+      alignment: { horizontal: c === 0 || c === 3 ? 'left' : 'center', vertical: 'center' },
+      border: GRID_BORDER,
+    })
+  })
+
+  // Section 2: Platforms (starts at row 11)
+  const platHeaderRow = 11
+  styleSummaryHeader(platHeaderRow, ['PLATFORM BREAKDOWN', 'Lead Count', 'Share (%)', 'Visual Volume'])
+  platformRows.forEach(([platform, count], idx) => {
+    const r = platHeaderRow + 1 + idx
+    const tone = getPlatformExcelTone(platform)
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 0 }),
+      formatPlatformLabel(platform),
+      {
+        fill: { fgColor: { rgb: tone.fill } },
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } },
+        alignment: { horizontal: 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 1 }), count, {
+      fill: { fgColor: { rgb: 'FFFFFF' } },
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
+      alignment: { horizontal: 'center', vertical: 'center' },
+      border: GRID_BORDER,
+    })
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 2 }),
+      formatShare(count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'FFFFFF' } },
+        font: { name: 'Calibri', sz: 10, color: { rgb: '475569' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 3 }),
+      buildTextBar(count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'F8FAFC' } },
+        font: { name: 'Consolas', sz: 9.5, bold: true, color: { rgb: tone.font } },
+        alignment: { horizontal: 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+  })
+
+  // Section 3: Sources
+  const srcHeaderRow = platHeaderRow + 1 + platformRows.length + 1
+  styleSummaryHeader(srcHeaderRow, ['SOURCE BREAKDOWN', 'Lead Count', 'Share (%)', 'Visual Volume'])
+  sourceRows.forEach(([src, count], idx) => {
+    const r = srcHeaderRow + 1 + idx
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 0 }), src, {
+      fill: { fgColor: { rgb: 'F5F3FF' } },
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '5B21B6' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+      border: GRID_BORDER,
     })
     setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 1 }), count, {
       fill: { fgColor: { rgb: 'FFFFFF' } },
       font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
       alignment: { horizontal: 'center', vertical: 'center' },
-      border: THIN_BORDER,
+      border: GRID_BORDER,
     })
-    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 2 }), pct, {
-      fill: { fgColor: { rgb: 'FFFFFF' } },
-      font: { name: 'Calibri', sz: 10, color: { rgb: '475569' } },
-      alignment: { horizontal: 'center', vertical: 'center' },
-      border: THIN_BORDER,
-    })
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 2 }),
+      formatShare(count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'FFFFFF' } },
+        font: { name: 'Calibri', sz: 10, color: { rgb: '475569' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 3 }),
+      buildTextBar(count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'F8FAFC' } },
+        font: { name: 'Consolas', sz: 9.5, bold: true, color: { rgb: '6D28D9' } },
+        alignment: { horizontal: 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
   })
 
-  summaryWs['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 14 }]
-  summaryWs['!rows'] = [{ hpt: 30 }, { hpt: 22 }]
+  // Section 4: Top Cities
+  const cityHeaderRow = srcHeaderRow + 1 + sourceRows.length + 1
+  styleSummaryHeader(cityHeaderRow, ['TOP CITIES', 'Lead Count', 'Share (%)', 'Visual Volume'])
+  cityRows.forEach(([city, count], idx) => {
+    const r = cityHeaderRow + 1 + idx
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 0 }), city, {
+      fill: { fgColor: { rgb: 'E0F2FE' } },
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0369A1' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+      border: GRID_BORDER,
+    })
+    setStyledCell(summaryWs, XLSX.utils.encode_cell({ r, c: 1 }), count, {
+      fill: { fgColor: { rgb: 'FFFFFF' } },
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
+      alignment: { horizontal: 'center', vertical: 'center' },
+      border: GRID_BORDER,
+    })
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 2 }),
+      formatShare(count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'FFFFFF' } },
+        font: { name: 'Calibri', sz: 10, color: { rgb: '475569' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+    setStyledCell(
+      summaryWs,
+      XLSX.utils.encode_cell({ r, c: 3 }),
+      buildTextBar(count, rows.length),
+      {
+        fill: { fgColor: { rgb: 'F8FAFC' } },
+        font: { name: 'Consolas', sz: 9.5, bold: true, color: { rgb: '0284C7' } },
+        alignment: { horizontal: 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+  })
+
+  summaryWs['!cols'] = [{ wch: 26 }, { wch: 15 }, { wch: 13 }, { wch: 26 }]
+  summaryWs['!rows'] = [{ hpt: 34 }, { hpt: 22 }]
+
+  // ---------- SHEET 3: FOLLOW-UP ACTION SHEET ----------
+  const actionableLeads = rows.filter(
+    (l) => l.status === 'Pending' || l.status === 'Ongoing',
+  )
+  const followUpHeaders = [
+    'Priority',
+    'Lead Code',
+    'Full Name',
+    'Phone Number',
+    'City',
+    'Platform',
+    'Lead Date',
+    'Current Status',
+    'Existing Remarks',
+    'Next Follow-up Notes',
+  ]
+  const followUpRows: Array<Array<string | number>> = [
+    ['FOLLOW-UP CALL SHEET  •  ACTIVE PIPELINE (PENDING & ONGOING)'],
+    [`Active Leads Requiring Action: ${actionableLeads.length}   |   Scope: ${rangeText}`],
+    [],
+    followUpHeaders,
+    ...actionableLeads.map((lead) => [
+      lead.status === 'Ongoing' ? 'High (Active)' : 'Normal (New)',
+      formatLeadCode(lead.id),
+      lead.full_name || '—',
+      lead.phone_number || '—',
+      lead.city || '—',
+      formatPlatformLabel(lead.platform),
+      formatExportDate(lead.lead_date),
+      lead.status,
+      lead.remarks?.trim() || '—',
+      '',
+    ]),
+  ]
+
+  const followWs = XLSX.utils.aoa_to_sheet(followUpRows)
+  followWs['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: followUpHeaders.length - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: followUpHeaders.length - 1 } },
+  ]
+  for (let c = 0; c < followUpHeaders.length; c += 1) {
+    setStyledCell(
+      followWs,
+      XLSX.utils.encode_cell({ r: 0, c }),
+      c === 0 ? 'FOLLOW-UP CALL SHEET  •  ACTIVE PIPELINE (PENDING & ONGOING)' : '',
+      {
+        fill: { fgColor: { rgb: '0F766E' } },
+        font: { name: 'Calibri', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
+        alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+      },
+    )
+    setStyledCell(
+      followWs,
+      XLSX.utils.encode_cell({ r: 1, c }),
+      c === 0
+        ? `Active Leads Requiring Action: ${actionableLeads.length}   |   Scope: ${rangeText}`
+        : '',
+      {
+        fill: { fgColor: { rgb: 'CCFBF1' } },
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '115E59' } },
+        alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+      },
+    )
+    setStyledCell(
+      followWs,
+      XLSX.utils.encode_cell({ r: 3, c }),
+      followUpHeaders[c],
+      {
+        fill: { fgColor: { rgb: '134E4A' } },
+        font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
+        alignment: { horizontal: c === 0 || c === 1 || c === 6 || c === 7 ? 'center' : 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      },
+    )
+  }
+
+  actionableLeads.forEach((lead, idx) => {
+    const r = 4 + idx
+    const isHigh = lead.status === 'Ongoing'
+    const rowVals = followUpRows[r]
+    rowVals.forEach((val, c) => {
+      const style: NonNullable<CellObject['s']> = {
+        fill: { fgColor: { rgb: c === 9 ? 'FFFBEB' : idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF' } },
+        font: { name: 'Calibri', sz: 10, bold: c === 2, color: { rgb: '1E293B' } },
+        alignment: { horizontal: c === 0 || c === 1 || c === 6 || c === 7 ? 'center' : 'left', vertical: 'center' },
+        border: GRID_BORDER,
+      }
+      if (c === 0) {
+        style.fill = { fgColor: { rgb: isHigh ? 'FEE2E2' : 'FEF3C7' } }
+        style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: isHigh ? 'B91C1C' : 'B45309' } }
+      } else if (c === 7) {
+        const tone = STATUS_EXCEL_TONES[lead.status] ?? STATUS_EXCEL_TONES.Pending
+        style.fill = { fgColor: { rgb: tone.fill } }
+        style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
+      }
+      setStyledCell(followWs, XLSX.utils.encode_cell({ r, c }), val, style)
+    })
+  })
+  followWs['!cols'] = [
+    { wch: 16 },
+    { wch: 13 },
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 16 },
+    { wch: 30 },
+    { wch: 30 },
+  ]
+  followWs['!rows'] = [{ hpt: 34 }, { hpt: 22 }, { hpt: 8 }, { hpt: 26 }]
 
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Lead Report')
-  XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary')
+  XLSX.utils.book_append_sheet(wb, summaryWs, 'Executive Summary')
+  XLSX.utils.book_append_sheet(wb, followWs, 'Follow-up Sheet')
 
   const safeFilename = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`
   XLSX.writeFile(wb, safeFilename)
+}
+
+interface ServerExportParams {
+  format: 'excel' | 'csv'
+  sources: ActiveSource[]
+  filename: string
+  title?: string
+  scopeLabel?: string
+  statusFilter?: string
+  selectedRows?: LeadRecord[]
+  query?: Omit<LeadsQueryParams, 'page' | 'per_page'>
+}
+
+/** Exports either selected rows or all server-matched leads (up to 1000) in Excel or CSV format. */
+export async function exportServerLeads({
+  format,
+  sources,
+  filename,
+  title,
+  scopeLabel,
+  statusFilter,
+  selectedRows,
+  query,
+}: ServerExportParams): Promise<number> {
+  const rows =
+    selectedRows && selectedRows.length > 0
+      ? selectedRows
+      : (
+          await leadApi.getLeads({
+            page: 1,
+            per_page: 1000,
+            search: query?.search,
+            source_id: query?.source_id,
+            status: query?.status,
+          })
+        ).items
+
+  if (rows.length === 0) return 0
+
+  const options: ExportLeadsOptions = {
+    rows,
+    sources,
+    filename,
+    title,
+    scopeLabel,
+    statusFilter,
+  }
+  if (format === 'excel') {
+    await exportLeadsExcel(options)
+  } else {
+    exportLeadsCsv(options)
+  }
+  return rows.length
 }

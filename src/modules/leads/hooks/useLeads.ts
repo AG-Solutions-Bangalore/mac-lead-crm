@@ -44,6 +44,7 @@ export function useActiveSourcesQuery() {
 export function useLeadsQuery(params: LeadsQueryParams = {}) {
   const normalized: LeadsQueryParams = {
     page: params.page ?? 1,
+    per_page: params.per_page,
     search: params.search?.trim() || undefined,
     source_id:
       params.source_id && params.source_id !== 'all'

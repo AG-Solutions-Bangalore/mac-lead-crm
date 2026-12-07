@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
-  Download,
   Filter,
   Flag,
   Hourglass,
@@ -59,6 +58,7 @@ import {
 } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
+import { ExportLeadsMenu } from './components/ExportLeadsMenu'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
 import { PlatformBadge } from './components/LeadBadges'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
@@ -69,8 +69,13 @@ import {
   useDeleteLeadMutation,
   useLeadsQuery,
 } from './hooks/useLeads'
-import { exportLeadsCsv } from './lib/lead-export'
-import { resolveSourceName } from './lib/lead-summary'
+import { exportServerLeads } from './lib/lead-export'
+import {
+  buildSourceItemsMap,
+  buildStatusItemsMap,
+  resolveSourceName,
+  resolveSourceSearchQuery,
+} from './lib/lead-summary'
 
 const EMPTY_LEADS: LeadRecord[] = []
 
@@ -92,7 +97,7 @@ const COLUMN_OPTIONS: Array<{ key: OptionalColumn; label: string }> = [
 ]
 
 export function AllLeadsPage() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const initialQuery = searchParams.get('q') ?? ''
   const [page, setPage] = useState(1)
 
@@ -128,16 +133,23 @@ export function AllLeadsPage() {
     const q = searchParams.get('q') ?? ''
     setDraftSearch(q)
     setAppliedSearch(q)
+    setSelectedIds([])
     setPage(1)
   }, [searchParams])
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setAppliedSearch(draftSearch)
+      const next = draftSearch.trim()
+      if (next !== appliedSearch) {
+        setAppliedSearch(next)
+        setSelectedIds([])
+        setPage(1)
+      }
     }, 350)
     return () => clearTimeout(timer)
-  }, [draftSearch])
+  }, [draftSearch, appliedSearch])
 
+  const { data: sources = [] } = useActiveSourcesQuery()
   const { data: dashboard } = useDashboardQuery()
   const {
     data: leadsData,
@@ -145,14 +157,13 @@ export function AllLeadsPage() {
     isFetching,
   } = useLeadsQuery({
     page,
-    search: appliedSearch,
+    search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
     source_id: appliedSource,
     status: appliedStatus,
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
   const totalLeads = leadsData?.total ?? leads.length
   const lastPage = leadsData?.lastPage ?? 1
-  const { data: sources = [] } = useActiveSourcesQuery()
   const deleteMutation = useDeleteLeadMutation()
 
   const counts = useMemo(
@@ -184,11 +195,47 @@ export function AllLeadsPage() {
     )
   }
 
+  const handleListExport = async (format: 'excel' | 'csv') => {
+    const selectedRows =
+      selectedIds.length > 0
+        ? leads.filter((l) => selectedIds.includes(l.id))
+        : undefined
+    const count = await exportServerLeads({
+      format,
+      sources,
+      selectedRows,
+      filename: `leads-export-${new Date().toISOString().slice(0, 10)}.${format === 'excel' ? 'xlsx' : 'csv'}`,
+      title: 'Mac Lead CRM — Leads Directory',
+      scopeLabel:
+        selectedIds.length > 0
+          ? `${selectedIds.length} Selected Leads`
+          : 'Filtered Leads Directory',
+      statusFilter: appliedStatus === 'all' ? 'All Statuses' : appliedStatus,
+      query: {
+        search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
+        source_id: appliedSource,
+        status: appliedStatus,
+      },
+    })
+    if (count > 0) {
+      toast.success(
+        `Exported ${count} leads to ${format === 'excel' ? 'Excel (.xlsx)' : 'CSV (.csv)'}.`,
+      )
+    }
+  }
+
   const handleApplyFilters = () => {
-    setAppliedSearch(draftSearch.trim())
+    const nextSearch = draftSearch.trim()
+    setAppliedSearch(nextSearch)
     setAppliedSource(draftSource)
     setAppliedStatus(draftStatus)
+    setSelectedIds([])
     setPage(1)
+    if (nextSearch) {
+      setSearchParams({ q: nextSearch }, { replace: true })
+    } else if (searchParams.toString()) {
+      setSearchParams({}, { replace: true })
+    }
   }
 
   const handleResetFilters = () => {
@@ -198,7 +245,11 @@ export function AllLeadsPage() {
     setAppliedSearch('')
     setAppliedSource('all')
     setAppliedStatus('all')
+    setSelectedIds([])
     setPage(1)
+    if (searchParams.toString()) {
+      setSearchParams({}, { replace: true })
+    }
   }
 
   const handleDelete = (id: string | number, name: string) => {
@@ -310,6 +361,7 @@ export function AllLeadsPage() {
               onClick={() => {
                 setDraftStatus(item.status)
                 setAppliedStatus(item.status)
+                setSelectedIds([])
                 setPage(1)
               }}
               className={cn(
@@ -341,100 +393,112 @@ export function AllLeadsPage() {
 
       {/* Filters Bar */}
       <Card className="min-w-0 gap-0 py-0 shadow-xs">
-        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="flex h-9 items-center gap-1.5 px-1 text-sm font-bold text-foreground">
-            <Filter className="size-4 text-primary" />
-            <span>Filters</span>
-          </div>
+        <CardContent className="p-3.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleApplyFilters()
+            }}
+            className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+          >
+            <div className="flex h-9 items-center gap-1.5 px-1 text-sm font-bold text-foreground">
+              <Filter className="size-4 text-primary" />
+              <span>Filters</span>
+            </div>
 
-          <div className="w-full space-y-1 sm:w-44">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Source
-            </p>
-            <Select
-              value={draftSource}
-              onValueChange={(val) => {
-                const next = val ?? 'all'
-                setDraftSource(next)
-                setAppliedSource(next)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="h-9! w-full bg-card">
-                <SelectValue placeholder="All Sources" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sources</SelectItem>
-                {sources.map((s) => (
-                  <SelectItem key={String(s.id)} value={String(s.id)}>
-                    {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="w-full space-y-1 sm:w-44">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Source
+              </p>
+              <Select
+                items={buildSourceItemsMap(sources, 'All Sources')}
+                value={draftSource}
+                onValueChange={(val) => {
+                  const next = val ?? 'all'
+                  setDraftSource(next)
+                  setAppliedSource(next)
+                  setSelectedIds([])
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="h-9! w-full bg-card">
+                  <SelectValue placeholder="All Sources" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Sources</SelectItem>
+                  {sources.map((s) => (
+                    <SelectItem key={String(s.id)} value={String(s.id)}>
+                      {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="w-full space-y-1 sm:w-40">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Status
-            </p>
-            <Select
-              value={draftStatus}
-              onValueChange={(val) => {
-                const next = val ?? 'all'
-                setDraftStatus(next)
-                setAppliedStatus(next)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="h-9! w-full bg-card">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                {LEAD_STATUSES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="w-full space-y-1 sm:w-40">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Status
+              </p>
+              <Select
+                items={buildStatusItemsMap('all')}
+                value={draftStatus}
+                onValueChange={(val) => {
+                  const next = val ?? 'all'
+                  setDraftStatus(next)
+                  setAppliedStatus(next)
+                  setSelectedIds([])
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="h-9! w-full bg-card">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  {LEAD_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="w-full space-y-1 sm:w-64">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Search
-            </p>
-            <Input
-              value={draftSearch}
-              onChange={(e) => {
-                setDraftSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder="Search name, phone, email or city..."
-              className="h-9 w-full bg-card"
-            />
-          </div>
+            <div className="w-full space-y-1 sm:w-64">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Search
+              </p>
+              <Input
+                type="search"
+                value={draftSearch}
+                onChange={(e) => {
+                  setDraftSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Search name, phone, email, city or platform..."
+                className="h-9 w-full bg-card"
+              />
+            </div>
 
-          <div className="flex items-center gap-2 sm:ml-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleResetFilters}
-              className="h-9 gap-1.5 border-brand-border text-primary hover:bg-brand-soft"
-            >
-              <RotateCcw className="size-3.5" />
-              Clear
-            </Button>
-            <Button
-              type="button"
-              onClick={handleApplyFilters}
-              className="bg-brand-gradient h-9 gap-1.5 text-white shadow-xs hover:opacity-95"
-            >
-              <Filter className="size-3.5" />
-              Apply Filters
-            </Button>
-          </div>
+            <div className="flex items-center gap-2 sm:ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="h-9 gap-1.5 border-brand-border text-primary hover:bg-brand-soft"
+              >
+                <RotateCcw className="size-3.5" />
+                Clear
+              </Button>
+              <Button
+                type="submit"
+                className="bg-brand-gradient h-9 gap-1.5 text-white shadow-xs hover:opacity-95"
+              >
+                <Filter className="size-3.5" />
+                Apply Filters
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
 
@@ -457,27 +521,18 @@ export function AllLeadsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
+            <ExportLeadsMenu
               size="sm"
-              disabled={leads.length === 0}
-              onClick={() => {
-                const targetRows =
-                  selectedIds.length > 0
-                    ? leads.filter((l) => selectedIds.includes(l.id))
-                    : leads
-                exportLeadsCsv({
-                  rows: targetRows,
-                  sources,
-                  filename: `leads-page-${new Date().toISOString().slice(0, 10)}.csv`,
-                })
-              }}
-              className="h-8 gap-1.5 bg-card"
-            >
-              <Download className="size-3.5" />
-              Export
-            </Button>
+              disabled={totalLeads === 0 && leads.length === 0}
+              countHint={
+                selectedIds.length > 0
+                  ? `${selectedIds.length} selected`
+                  : `${totalLeads} matching`
+              }
+              onExportExcel={() => handleListExport('excel')}
+              onExportCsv={() => handleListExport('csv')}
+              className="h-8"
+            />
 
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -783,7 +838,10 @@ export function AllLeadsPage() {
                   size="icon"
                   className="size-8"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => {
+                    setSelectedIds([])
+                    setPage((p) => Math.max(1, p - 1))
+                  }}
                   aria-label="Previous page"
                 >
                   <ChevronLeft className="size-4" />
@@ -808,7 +866,10 @@ export function AllLeadsPage() {
                         <Button
                           variant={p === page ? 'default' : 'outline'}
                           size="sm"
-                          onClick={() => setPage(p)}
+                          onClick={() => {
+                            setSelectedIds([])
+                            setPage(p)
+                          }}
                           className={cn(
                             'size-8 px-0 text-xs',
                             p === page && 'bg-brand-gradient text-white',
@@ -824,7 +885,10 @@ export function AllLeadsPage() {
                   size="icon"
                   className="size-8"
                   disabled={page >= lastPage}
-                  onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+                  onClick={() => {
+                    setSelectedIds([])
+                    setPage((p) => Math.min(lastPage, p + 1))
+                  }}
                   aria-label="Next page"
                 >
                   <ChevronRight className="size-4" />

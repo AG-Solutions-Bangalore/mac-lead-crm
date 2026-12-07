@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Calendar,
   CheckCircle2,
-  Download,
   Filter,
   Flag,
   Hourglass,
@@ -42,6 +41,7 @@ import {
 } from '@/components/ui/table'
 import { getAvatarToneClass } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
+import { ExportLeadsMenu } from '@/modules/leads/components/ExportLeadsMenu'
 import { LeadActionsMenu } from '@/modules/leads/components/LeadActionsMenu'
 import { PlatformBadge } from '@/modules/leads/components/LeadBadges'
 import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
@@ -52,7 +52,13 @@ import {
   useDeleteLeadMutation,
   useLeadsQuery,
 } from '@/modules/leads/hooks/useLeads'
-import { resolveSourceName } from '@/modules/leads/lib/lead-summary'
+import { exportServerLeads } from '@/modules/leads/lib/lead-export'
+import {
+  buildSourceItemsMap,
+  buildStatusItemsMap,
+  resolveSourceName,
+  resolveSourceSearchQuery,
+} from '@/modules/leads/lib/lead-summary'
 import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
 import {
   LeadConversionFunnelCard,
@@ -74,14 +80,29 @@ export function DashboardPage() {
   const [appliedSource, setAppliedSource] = useState('all')
   const [appliedSearch, setAppliedSearch] = useState('')
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = draftSearch.trim()
+      if (next !== appliedSearch) {
+        setAppliedSearch(next)
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [draftSearch, appliedSearch])
+
   const { data: dashboard } = useDashboardQuery()
   const { data: sources = [] } = useActiveSourcesQuery()
   const deleteMutation = useDeleteLeadMutation()
-  const { data: leadsData, isLoading } = useLeadsQuery({
+  const {
+    data: leadsData,
+    isLoading,
+    isFetching,
+  } = useLeadsQuery({
     page: 1,
+    per_page: viewMode === 'kanban' ? 50 : 10,
     status: activeStatus === 'All' ? undefined : activeStatus,
     source_id: appliedSource,
-    search: appliedSearch,
+    search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
 
@@ -180,6 +201,32 @@ export function DashboardPage() {
     },
   ]
 
+  const handleDashboardExport = async (format: 'excel' | 'csv') => {
+    const count = await exportServerLeads({
+      format,
+      sources,
+      filename: `dashboard-leads-${new Date().toISOString().slice(0, 10)}.${format === 'excel' ? 'xlsx' : 'csv'}`,
+      title: 'Mac Lead CRM — Dashboard Lead Export',
+      scopeLabel:
+        appliedSource !== 'all'
+          ? `Source: ${resolveSourceName({ source_id: appliedSource }, sources)}`
+          : 'Dashboard Filtered Leads',
+      statusFilter: activeStatus === 'All' ? 'All Statuses' : activeStatus,
+      query: {
+        status: activeStatus === 'All' ? undefined : activeStatus,
+        source_id: appliedSource,
+        search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
+      },
+    })
+    if (count === 0) {
+      toast.info('No leads match the current filters to export.')
+      return
+    }
+    toast.success(
+      `Exported ${count} leads to ${format === 'excel' ? 'Excel (.xlsx)' : 'CSV (.csv)'}.`,
+    )
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -187,16 +234,12 @@ export function DashboardPage() {
         subtitle="Track, manage and convert your leads into customers"
         actions={
           <>
-            <Link
-              to="/reports"
-              className={cn(
-                buttonVariants({ variant: 'outline' }),
-                'gap-2 bg-card',
-              )}
-            >
-              <Download className="size-4" />
-              Export
-            </Link>
+            <ExportLeadsMenu
+              disabled={counts.All === 0}
+              countHint={`${leadsData?.total ?? counts.All} matching`}
+              onExportExcel={() => handleDashboardExport('excel')}
+              onExportCsv={() => handleDashboardExport('csv')}
+            />
             <Link
               to="/add-leads"
               className={cn(
@@ -245,87 +288,105 @@ export function DashboardPage() {
 
       {/* Filters Bar */}
       <Card className="min-w-0 gap-0 py-0 shadow-xs">
-        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="flex h-9 items-center gap-1.5 px-1 text-sm font-bold text-foreground">
-            <Filter className="size-4 text-primary" />
-            <span>Filters</span>
-          </div>
+        <CardContent className="p-3.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleApplyFilters()
+            }}
+            className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+          >
+            <div className="flex h-9 items-center gap-1.5 px-1 text-sm font-bold text-foreground">
+              <Filter className="size-4 text-primary" />
+              <span>Filters</span>
+            </div>
 
-          <div className="w-full space-y-1 sm:w-40">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Lead Status
-            </p>
-            <Select
-              value={draftStatus}
-              onValueChange={(val) => setDraftStatus(val ?? 'All')}
-            >
-              <SelectTrigger className="h-9! w-full bg-card">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Statuses</SelectItem>
-                {LEAD_STATUSES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="w-full space-y-1 sm:w-40">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Lead Status
+              </p>
+              <Select
+                items={buildStatusItemsMap('All')}
+                value={draftStatus}
+                onValueChange={(val) => {
+                  const next = val ?? 'All'
+                  setDraftStatus(next)
+                  setActiveStatus(next)
+                }}
+              >
+                <SelectTrigger className="h-9! w-full bg-card">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Statuses</SelectItem>
+                  {LEAD_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="w-full space-y-1 sm:w-40">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Lead Source
-            </p>
-            <Select
-              value={draftSource}
-              onValueChange={(val) => setDraftSource(val ?? 'all')}
-            >
-              <SelectTrigger className="h-9! w-full bg-card">
-                <SelectValue placeholder="All Sources" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sources</SelectItem>
-                {sources.map((s) => (
-                  <SelectItem key={String(s.id)} value={String(s.id)}>
-                    {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="w-full space-y-1 sm:w-40">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Lead Source
+              </p>
+              <Select
+                items={buildSourceItemsMap(sources, 'All Sources')}
+                value={draftSource}
+                onValueChange={(val) => {
+                  const next = val ?? 'all'
+                  setDraftSource(next)
+                  setAppliedSource(next)
+                }}
+              >
+                <SelectTrigger className="h-9! w-full bg-card">
+                  <SelectValue placeholder="All Sources" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Sources</SelectItem>
+                  {sources.map((s) => (
+                    <SelectItem key={String(s.id)} value={String(s.id)}>
+                      {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="w-full space-y-1 sm:w-56">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Search
-            </p>
-            <Input
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              placeholder="Search name, phone or email..."
-              className="h-9 w-full bg-card"
-            />
-          </div>
+            <div className="w-full space-y-1 sm:w-64">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Search
+              </p>
+              <Input
+                type="search"
+                value={draftSearch}
+                onChange={(e) => setDraftSearch(e.target.value)}
+                placeholder="Search name, phone, email, city or platform..."
+                className="h-9 w-full bg-card"
+              />
+            </div>
 
-          <div className="flex items-center gap-2 sm:ml-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClearFilters}
-              className="h-9 gap-1.5 border-brand-border text-primary hover:bg-brand-soft"
-            >
-              <RotateCcw className="size-3.5" />
-              Clear
-            </Button>
-            <Button
-              type="button"
-              onClick={handleApplyFilters}
-              className="bg-brand-gradient h-9 gap-1.5 text-white shadow-xs hover:opacity-95"
-            >
-              <Filter className="size-3.5" />
-              Apply Filters
-            </Button>
-          </div>
+            <div className="flex items-center gap-2 sm:ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClearFilters}
+                className="h-9 gap-1.5 border-brand-border text-primary hover:bg-brand-soft"
+              >
+                <RotateCcw className="size-3.5" />
+                Clear
+              </Button>
+              <Button
+                type="submit"
+                className="bg-brand-gradient h-9 gap-1.5 text-white shadow-xs hover:opacity-95"
+              >
+                <Filter className="size-3.5" />
+                Apply Filters
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
 
@@ -369,7 +430,10 @@ export function DashboardPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 pb-2.5">
+          <div className="flex items-center gap-2 pb-2.5">
+            {isFetching && !isLoading ? (
+              <Loader2 className="size-4 animate-spin text-primary" />
+            ) : null}
             <div className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5">
               <button
                 type="button"

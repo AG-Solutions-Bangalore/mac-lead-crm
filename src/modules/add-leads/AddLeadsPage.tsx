@@ -60,6 +60,7 @@ import { CUSTOM_EXCEL_FORMAT_URL } from '@/config/base-url'
 import { getAvatarToneClass } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/modules/leads/components/LeadBadges'
+import { buildSourceItemsMap } from '@/modules/leads/lib/lead-summary'
 import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
 import {
   useActiveSourcesQuery,
@@ -76,6 +77,10 @@ const START_PROJECT_OPTIONS = [
   { value: 'within_3_months', label: 'Within 3 Months' },
   { value: 'within_6_months', label: 'Within 6 Months' },
 ]
+
+const START_PROJECT_ITEMS: Record<string, string> = Object.fromEntries(
+  START_PROJECT_OPTIONS.map((o) => [o.value, o.label]),
+)
 
 const BULK_HISTORY_KEY = 'mac_lead_bulk_uploads'
 
@@ -109,6 +114,7 @@ export function AddLeadsPage() {
   const activeTab = searchParams.get('tab') === 'bulk' ? 'bulk' : 'manual'
 
   const { data: sources = [] } = useActiveSourcesQuery()
+  const sourceItems = buildSourceItemsMap(sources)
   const { data: leadsData } = useLeadsQuery({ page: 1 })
   const leads = leadsData?.items ?? []
 
@@ -340,10 +346,11 @@ export function AddLeadsPage() {
                     <div className="space-y-1.5">
                       <Label className="inline-flex items-center gap-1.5 text-xs font-semibold">
                         <Layers className="size-3.5 text-primary" />
-                        <span>source_id</span>
+                        <span>Lead Source</span>
                         <span className="text-destructive">*</span>
                       </Label>
                       <Select
+                        items={sourceItems}
                         value={sourceId}
                         onValueChange={(val) => setSourceId(val ?? '')}
                       >
@@ -371,7 +378,7 @@ export function AddLeadsPage() {
                         htmlFor="lead_date"
                         className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       >
-                        <span>lead_date</span>
+                        <span>Lead Date</span>
                         <span className="text-destructive">*</span>
                       </Label>
                       <div className="relative">
@@ -392,7 +399,7 @@ export function AddLeadsPage() {
                         className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       >
                         <User className="size-3.5 text-primary" />
-                        <span>full_name</span>
+                        <span>Full Name</span>
                         <span className="text-destructive">*</span>
                       </Label>
                       <div className="relative">
@@ -412,7 +419,7 @@ export function AddLeadsPage() {
                         htmlFor="email"
                         className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       >
-                        <span>email</span>
+                        <span>Email</span>
                       </Label>
                       <div className="relative">
                         <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -433,7 +440,7 @@ export function AddLeadsPage() {
                         className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       >
                         <Phone className="size-3.5 text-primary" />
-                        <span>phone_number</span>
+                        <span>Phone Number</span>
                         <span className="text-destructive">*</span>
                       </Label>
                       <div className="relative">
@@ -453,7 +460,7 @@ export function AddLeadsPage() {
                         htmlFor="city"
                         className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       >
-                        <span>city</span>
+                        <span>City</span>
                       </Label>
                       <div className="relative">
                         <MapPin className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -474,7 +481,7 @@ export function AddLeadsPage() {
                       className="inline-flex items-center gap-1.5 text-xs font-semibold"
                     >
                       <MapPin className="size-3.5 text-primary" />
-                      <span>address</span>
+                      <span>Address</span>
                     </Label>
                     <div className="relative">
                       <MapPin className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
@@ -496,7 +503,7 @@ export function AddLeadsPage() {
                         className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       >
                         <Monitor className="size-3.5 text-primary" />
-                        <span>platform</span>
+                        <span>Platform</span>
                       </Label>
                       <div className="relative">
                         <Monitor className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -513,9 +520,10 @@ export function AddLeadsPage() {
                     <div className="space-y-1.5">
                       <Label className="inline-flex items-center gap-1.5 text-xs font-semibold">
                         <Rocket className="size-3.5 text-primary" />
-                        <span>start_your_project</span>
+                        <span>Start Your Project</span>
                       </Label>
                       <Select
+                        items={START_PROJECT_ITEMS}
                         value={startYourProject}
                         onValueChange={(val) => setStartYourProject(val ?? '')}
                       >
@@ -542,7 +550,7 @@ export function AddLeadsPage() {
                       className="inline-flex items-center gap-1.5 text-xs font-semibold"
                     >
                       <FileText className="size-3.5 text-primary" />
-                      <span>remarks</span>
+                      <span>Remarks</span>
                     </Label>
                     <div className="relative">
                       <FileText className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
@@ -781,6 +789,7 @@ export function AddLeadsPage() {
                       <span className="text-destructive">*</span>
                     </Label>
                     <Select
+                      items={sourceItems}
                       value={bulkSourceId}
                       onValueChange={(val) => setBulkSourceId(val ?? '')}
                     >

@@ -11,6 +11,7 @@ import type {
 
 export interface LeadsQueryParams {
   page?: number
+  per_page?: number
   search?: string
   source_id?: string
   status?: string
@@ -122,6 +123,9 @@ export const leadApi = {
   ): Promise<PaginatedLeadsResponse> => {
     const query: Record<string, string | number> = {
       page: params.page ?? 1,
+    }
+    if (params.per_page) {
+      query.per_page = params.per_page
     }
     if (params.search?.trim()) {
       query.search = params.search.trim()

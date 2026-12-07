@@ -15,7 +15,13 @@ import {
 } from 'lucide-react'
 import { Blobatar } from '@blobatar/react'
 import { useGaze } from '@blobatar/react/gaze'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -41,14 +47,24 @@ const NAV_ITEMS = [
 export function AppLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
   const [changePwdOpen, setChangePwdOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [globalSearch, setGlobalSearch] = useState('')
+  const [globalSearch, setGlobalSearch] = useState(
+    () => searchParams.get('q') ?? '',
+  )
   const searchRef = useRef<HTMLInputElement>(null)
   const { ref: avatarGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
   const { ref: logoGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
 
   const displayName = user?.name || user?.username || 'Admin'
+
+  useEffect(() => {
+    if (location.pathname === '/leads') {
+      setGlobalSearch(searchParams.get('q') ?? '')
+    }
+  }, [location.pathname, searchParams])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -181,7 +197,13 @@ export function AppLayout() {
                 ref={searchRef}
                 type="search"
                 value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setGlobalSearch(val)
+                  if (!val.trim() && location.pathname === '/leads') {
+                    navigate('/leads', { replace: true })
+                  }
+                }}
                 placeholder="Search leads, customers, phone or email..."
                 className="h-9 bg-muted pr-16 pl-9 text-sm"
               />

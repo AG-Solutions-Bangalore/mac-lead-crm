@@ -57,6 +57,7 @@ import {
   formatExportDate,
 } from '@/modules/leads/lib/lead-export'
 import {
+  buildStatusItemsMap,
   resolveSourceName,
   summarizeLeadStatuses,
 } from '@/modules/leads/lib/lead-summary'
@@ -123,8 +124,12 @@ export function ReportsPage() {
       rows: reportRows,
       sources,
       filename: `lead-report-${fromDate}-to-${toDate}.csv`,
+      title: 'Mac Lead CRM — Lead Report',
+      fromDate,
+      toDate,
+      statusFilter: status === 'all' ? 'All Statuses' : status,
     })
-    toast.success('CSV report downloaded.')
+    toast.success('Structured CSV report downloaded.')
   }
 
   const handleExportExcel = async () => {
@@ -322,10 +327,15 @@ export function ReportsPage() {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Status</Label>
               <Select
+                items={buildStatusItemsMap('all')}
                 value={status}
-                onValueChange={(val) =>
-                  setStatus((val as LeadStatus | 'all') ?? 'all')
-                }
+                onValueChange={(val) => {
+                  const nextStatus = (val as LeadStatus | 'all') ?? 'all'
+                  setStatus(nextStatus)
+                  if (fromDate && toDate && fromDate <= toDate) {
+                    void runReport(fromDate, toDate, nextStatus)
+                  }
+                }}
               >
                 <SelectTrigger className="h-9! w-full bg-card">
                   <SelectValue placeholder="All Statuses" />
@@ -377,7 +387,7 @@ export function ReportsPage() {
             {status !== 'all' ? <StatusBadge status={status} /> : null}
             <span className="hidden items-center gap-1 text-muted-foreground sm:inline-flex">
               <FileSpreadsheet className="size-3.5 text-status-approved" />
-              2 sheets in Excel export
+              3 colorful sheets in Excel export
             </span>
           </div>
         </CardHeader>

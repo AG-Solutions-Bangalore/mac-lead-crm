@@ -9,6 +9,44 @@ export function resolveSourceName(
   return match?.source_name ?? match?.name ?? match?.title ?? '—'
 }
 
+/** Resolves a source name fallback for server-side `search` when `source_id` filter is active without a text query. */
+export function resolveSourceSearchQuery(
+  sourceId: string,
+  search: string,
+  sources: ActiveSource[] = [],
+): string {
+  const trimmed = search.trim()
+  if (trimmed) return trimmed
+  if (!sourceId || sourceId === 'all') return ''
+  const resolved = resolveSourceName({ source_id: sourceId }, sources)
+  return resolved === '—' ? '' : resolved
+}
+
+/** Maps active source IDs to readable source names for Base UI `<Select items={...}>`. */
+export function buildSourceItemsMap(
+  sources: ActiveSource[] = [],
+  allLabel?: string,
+): Record<string, string> {
+  const map: Record<string, string> = {}
+  if (allLabel) map.all = allLabel
+  for (const s of sources) {
+    map[String(s.id)] = s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`
+  }
+  return map
+}
+
+/** Maps status values to human-readable labels for filter selects. */
+export function buildStatusItemsMap(allKey: 'all' | 'All' = 'all'): Record<string, string> {
+  return {
+    [allKey]: 'All Statuses',
+    Pending: 'Pending',
+    Ongoing: 'Ongoing',
+    Approved: 'Approved',
+    Completed: 'Completed',
+    Cancel: 'Cancel',
+  }
+}
+
 export interface LeadStatusCounts {
   All: number
   Pending: number
