@@ -1,8 +1,20 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, Mail, Send, User } from 'lucide-react'
+import {
+  ArrowLeft,
+  Mail,
+  MailCheck,
+  Send,
+  UserRound,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ThemeToggle } from '@/lib/theme'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
+import { AuthInput } from '../components/AuthInput'
+import { AuthShell } from '../components/AuthShell'
 import { useForgotPasswordMutation } from '../hooks/useAuth'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -10,122 +22,159 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function ForgotPasswordPage() {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
+  const [sentEmail, setSentEmail] = useState<string | null>(null)
   const forgotMutation = useForgotPasswordMutation()
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!username.trim() || !email.trim()) {
+    if (forgotMutation.isPending) return
+
+    const trimmedUsername = username.trim()
+    const trimmedEmail = email.trim()
+
+    if (!trimmedUsername || !trimmedEmail) {
       toast.error('Please enter both username and email address.')
       return
     }
-    if (!EMAIL_REGEX.test(email.trim())) {
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
       toast.error('Please enter a valid email address.')
       return
     }
 
     try {
-      const res = await forgotMutation.mutateAsync({ username, email })
-      if (res?.code === 200 || res?.status === true || res?.success) {
-        toast.success(res?.message || 'Password reset sent to your email.')
-        setUsername('')
-        setEmail('')
-      } else {
-        toast.error(res?.message || 'Failed to send reset link.')
+      const res = await forgotMutation.mutateAsync({
+        username: trimmedUsername,
+        email: trimmedEmail,
+      })
+
+      if (!isApiSuccess(res)) {
+        toast.error(getApiMessage(res, 'Failed to send reset link.'))
+        return
       }
+
+      toast.success(
+        getApiMessage(res, 'Password sent to your email successfully.'),
+      )
+      setSentEmail(trimmedEmail)
+      setUsername('')
+      setEmail('')
     } catch (error: unknown) {
-      const msg =
-        (error as { response?: { data?: { message?: string } }; message?: string })
-          ?.response?.data?.message ||
-        (error as { message?: string })?.message ||
-        'Something went wrong. Please try again.'
-      toast.error(msg)
+      toast.error(
+        getApiErrorMessage(error, 'Something went wrong. Please try again.'),
+      )
     }
   }
 
-  return (
-    <div className="relative flex min-h-screen items-center justify-center bg-base-100 p-4">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-      <div className="card w-full max-w-md border border-base-300 bg-base-200 shadow-2xl">
-        <div className="card-body gap-6">
-          <div className="space-y-3 text-center">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-lg bg-primary text-lg font-extrabold text-white shadow-md">
-              ML
-            </div>
+  if (sentEmail) {
+    return (
+      <AuthShell
+        title="Check your inbox"
+        subtitle={
+          <>
+            We sent your password to{' '}
+            <span className="font-medium break-words text-base-content/80">
+              {sentEmail}
+            </span>
+            .
+          </>
+        }
+      >
+        <div className="space-y-5">
+          <div className="flex items-start gap-3 rounded-2xl border border-success/20 bg-success/10 p-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
+              <MailCheck className="size-5" />
+            </span>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-base-content">
-                Forgot Password
-              </h1>
-              <p className="text-sm text-base-content/70">
-                Enter your username and registered email to recover your password
+              <p className="text-sm font-semibold text-base-content">
+                Password sent successfully
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-base-content/60">
+                It may take a couple of minutes to arrive. Check your spam or
+                promotions folder if you don&apos;t see it.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <label className="form-control w-full">
-              <div className="label">
-                <span className="label-text font-medium">Username</span>
-              </div>
-              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-                <User className="size-4 opacity-60" />
-                <input
-                  type="text"
-                  placeholder="Enter your username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="grow"
-                />
-              </label>
-            </label>
+          <Link
+            to="/login"
+            className="btn w-full border-0 bg-base-content text-base-100 shadow-[0_12px_30px_-14px_rgba(12,10,9,0.4)] hover:bg-base-content/85"
+          >
+            <ArrowLeft className="size-4" />
+            Back to Sign In
+          </Link>
 
-            <label className="form-control w-full">
-              <div className="label">
-                <span className="label-text font-medium">Email Address</span>
-              </div>
-              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-                <Mail className="size-4 opacity-60" />
-                <input
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="grow"
-                />
-              </label>
-            </label>
-
-            <button
-              type="submit"
-              disabled={forgotMutation.isPending}
-              className="btn btn-primary w-full"
-            >
-              {forgotMutation.isPending ? (
-                <>
-                  <span className="loading loading-spinner loading-sm" />
-                  Sending...
-                </>
-              ) : (
-                <>
-                  <Send className="size-4" />
-                  Send Password
-                </>
-              )}
-            </button>
-
-            <div className="pt-1 text-center">
-              <Link
-                to="/login"
-                className="link link-primary inline-flex items-center gap-1.5 text-sm font-medium no-underline hover:underline"
-              >
-                <ArrowLeft className="size-4" />
-                Back to Sign In
-              </Link>
-            </div>
-          </form>
+          <button
+            type="button"
+            onClick={() => setSentEmail(null)}
+            className="btn btn-ghost w-full"
+          >
+            Use a different account
+          </button>
         </div>
-      </div>
-    </div>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell
+      title="Forgot your password?"
+      subtitle="Enter your username and the email registered on your account. We'll send your password to your inbox."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthInput
+          id="username"
+          label="Username"
+          icon={UserRound}
+          type="text"
+          placeholder="Enter your username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          spellCheck={false}
+          autoFocus
+        />
+
+        <AuthInput
+          id="email"
+          label="Email address"
+          icon={Mail}
+          type="email"
+          placeholder="Enter your email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          inputMode="email"
+          spellCheck={false}
+        />
+
+        <button
+          type="submit"
+          disabled={forgotMutation.isPending}
+          className="btn mt-2 w-full border-0 bg-base-content text-base-100 shadow-[0_12px_30px_-14px_rgba(12,10,9,0.4)] hover:bg-base-content/85"
+        >
+          {forgotMutation.isPending ? (
+            <>
+              <span className="loading loading-spinner loading-sm" />
+              Sending...
+            </>
+          ) : (
+            <>
+              <Send className="size-4" />
+              Send Password
+            </>
+          )}
+        </button>
+
+        <div className="pt-1 text-center">
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-base-content/60 transition hover:text-base-content hover:underline"
+          >
+            <ArrowLeft className="size-4" />
+            Back to Sign In
+          </Link>
+        </div>
+      </form>
+    </AuthShell>
   )
 }

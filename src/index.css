@@ -98,3 +98,62 @@
 .tab-active.bg-primary {
   color: #ffffff;
 }
+
+/* Auth screens */
+.auth-showcase-overlay {
+  background:
+    radial-gradient(
+      120% 90% at 12% 0%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 55%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(9, 5, 20, 0.45) 0%,
+      rgba(9, 5, 20, 0.08) 45%,
+      rgba(9, 5, 20, 0.84) 100%
+    );
+}
+
+.auth-showcase-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: radial-gradient(
+    120% 90% at 20% 10%,
+    black 20%,
+    transparent 78%
+  );
+  -webkit-mask-image: radial-gradient(
+    120% 90% at 20% 10%,
+    black 20%,
+    transparent 78%
+  );
+  opacity: 0.55;
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-rise {
+  animation: auth-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-sonner-toaster] {
+  font-family: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-rise {
+    animation: none;
+  }
+}

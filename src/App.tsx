@@ -26,7 +26,25 @@ const queryClient = new QueryClient({
 
 function ThemedToaster() {
   const { theme } = useTheme()
-  return <Toaster richColors position="top-right" theme={theme} />
+  return (
+    <Toaster
+      richColors
+      closeButton
+      position="top-right"
+      theme={theme}
+      duration={4500}
+      gap={12}
+      offset={20}
+      visibleToasts={4}
+      toastOptions={{
+        classNames: {
+          toast: 'font-sans !rounded-2xl',
+          title: 'font-semibold',
+          description: 'text-sm',
+        },
+      }}
+    />
+  )
 }
 
 export function App() {

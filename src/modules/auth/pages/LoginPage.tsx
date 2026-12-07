@@ -1,8 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Lock, User } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ThemeToggle } from '@/lib/theme'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
+import { AuthInput } from '../components/AuthInput'
+import { AuthShell } from '../components/AuthShell'
 import { useAuth } from '../context/AuthContext'
 import { useLoginMutation } from '../hooks/useAuth'
 
@@ -21,125 +27,119 @@ export function LoginPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!username.trim() || !password.trim()) {
+    if (loginMutation.isPending) return
+
+    const trimmedUsername = username.trim()
+    if (!trimmedUsername || !password) {
       toast.error('Please enter both username and password.')
       return
     }
 
     try {
-      const res = await loginMutation.mutateAsync({ username, password })
-      if (res?.code === 200 || res?.code === 201) {
-        const token = res.UserInfo?.token
-        if (!token) {
-          toast.error('Login failed: No token received.')
-          return
-        }
-        setSession(token, res.UserInfo?.user ?? { username })
-        toast.success(res.message || 'Welcome to Mac Lead!')
-        navigate('/', { replace: true })
-      } else {
-        toast.error(res?.message || 'Invalid credentials.')
+      const res = await loginMutation.mutateAsync({
+        username: trimmedUsername,
+        password,
+      })
+      const token = res?.UserInfo?.token
+
+      if (!isApiSuccess(res) || !token) {
+        toast.error(getApiMessage(res, 'Invalid username or password.'))
+        return
       }
+
+      setSession(token, res.UserInfo?.user ?? { username: trimmedUsername })
+      toast.success(getApiMessage(res, 'Welcome back to Mac Lead!'))
+      navigate('/', { replace: true })
     } catch (error: unknown) {
-      const msg =
-        (error as { response?: { data?: { message?: string } }; message?: string })
-          ?.response?.data?.message ||
-        (error as { message?: string })?.message ||
-        'Login failed. Please try again.'
-      toast.error(msg)
+      toast.error(
+        getApiErrorMessage(error, 'Unable to sign in. Please try again.'),
+      )
     }
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-base-100 p-4">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-      <div className="card w-full max-w-md border border-base-300 bg-base-200 shadow-2xl">
-        <div className="card-body gap-6">
-          <div className="space-y-3 text-center">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-box bg-primary text-lg font-extrabold text-primary-content shadow-md">
-              ML
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-base-content">
-                Mac Lead CRM
-              </h1>
-              <p className="text-sm text-base-content/70">
-                Sign in to manage and convert your leads
-              </p>
-            </div>
-          </div>
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to manage and convert your leads from one focused workspace."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthInput
+          id="username"
+          label="Username"
+          icon={UserRound}
+          type="text"
+          placeholder="Enter your username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          spellCheck={false}
+          autoFocus
+        />
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <label className="form-control w-full">
-              <div className="label">
-                <span className="label-text font-medium">Username</span>
-              </div>
-              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-                <User className="size-4 opacity-60" />
-                <input
-                  type="text"
-                  placeholder="Enter your username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="grow"
-                  autoFocus
-                />
-              </label>
-            </label>
-
-            <label className="form-control w-full">
-              <div className="label flex items-center justify-between">
-                <span className="label-text font-medium">Password</span>
-                <Link
-                  to="/forgot-password"
-                  className="link link-primary text-xs font-medium no-underline hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-                <Lock className="size-4 opacity-60" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="grow"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="btn btn-ghost btn-xs btn-circle"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
-              </label>
-            </label>
-
-            <button
-              type="submit"
-              disabled={loginMutation.isPending}
-              className="btn btn-primary w-full"
+        <AuthInput
+          id="password"
+          label="Password"
+          icon={LockKeyhole}
+          type={showPassword ? 'text' : 'password'}
+          placeholder="Enter your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          action={
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-base-content/55 transition hover:text-base-content hover:underline"
             >
-              {loginMutation.isPending ? (
-                <>
-                  <span className="loading loading-spinner loading-sm" />
-                  Signing in...
-                </>
+              Forgot password?
+            </Link>
+          }
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="flex size-8 items-center justify-center rounded-full text-base-content/45 transition hover:bg-base-300/70 hover:text-base-content focus-visible:ring-2 focus-visible:ring-base-content/30 focus-visible:outline-none"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              tabIndex={-1}
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" />
               ) : (
-                'Sign In'
+                <Eye className="size-4" />
               )}
             </button>
-          </form>
-        </div>
+          }
+        />
+
+        <button
+          type="submit"
+          disabled={loginMutation.isPending}
+          className="btn mt-2 w-full border-0 bg-base-content text-base-100 shadow-[0_12px_30px_-14px_rgba(12,10,9,0.4)] hover:bg-base-content/85"
+        >
+          {loginMutation.isPending ? (
+            <>
+              <span className="loading loading-spinner loading-sm" />
+              Signing in...
+            </>
+          ) : (
+            <>
+              Sign In
+              <ArrowRight className="size-4" />
+            </>
+          )}
+        </button>
+      </form>
+
+      <div className="mt-6 flex items-center gap-3">
+        <div className="h-px flex-1 bg-base-300" />
+        <span className="text-[10px] font-semibold tracking-[0.16em] text-base-content/35 uppercase">
+          New to Mac Lead?
+        </span>
+        <div className="h-px flex-1 bg-base-300" />
       </div>
-    </div>
+
+      <p className="mt-4 text-center text-sm leading-relaxed text-base-content/55">
+        Ask your administrator to set up your workspace access.
+      </p>
+    </AuthShell>
   )
 }

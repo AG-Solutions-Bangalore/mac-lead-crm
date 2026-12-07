@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Eye, EyeOff, Lock, User, X } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
 import { useAuth } from '../context/AuthContext'
 import { useChangePasswordMutation } from '../hooks/useAuth'
 
@@ -56,22 +61,17 @@ export function ChangePasswordDialog({
         oldPassword,
         newPassword: newPassword.trim(),
       })
-      if (res?.code === 200 || res?.status === true || res?.success) {
-        toast.success(res?.message || 'Password changed successfully.')
+      if (isApiSuccess(res)) {
+        toast.success(getApiMessage(res, 'Password changed successfully.'))
         setOldPassword('')
         setNewPassword('')
         setConfirmPassword('')
         onOpenChange(false)
       } else {
-        toast.error(res?.message || 'Failed to change password.')
+        toast.error(getApiMessage(res, 'Failed to change password.'))
       }
     } catch (error: unknown) {
-      const msg =
-        (error as { response?: { data?: { message?: string } }; message?: string })
-          ?.response?.data?.message ||
-        (error as { message?: string })?.message ||
-        'Failed to change password.'
-      toast.error(msg)
+      toast.error(getApiErrorMessage(error, 'Failed to change password.'))
     }
   }
 
