@@ -61,9 +61,8 @@ import { cn } from '@/lib/utils'
 import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
 import { ExportLeadsMenu } from './components/ExportLeadsMenu'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
-import { PlatformBadge } from './components/LeadBadges'
+import { PlatformBadge, StatusBadge } from './components/LeadBadges'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
-import { LeadStatusSelect } from './components/LeadStatusSelect'
 import {
   useActiveSourcesQuery,
   useDashboardQuery,
@@ -621,10 +620,7 @@ export function AllLeadsPage() {
                             </div>
                           </div>
                         </div>
-                        <LeadStatusSelect
-                          leadId={lead.id}
-                          status={lead.status}
-                        />
+                        <StatusBadge status={lead.status} />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -800,10 +796,7 @@ export function AllLeadsPage() {
                             </TableCell>
                           ) : null}
                           <TableCell>
-                            <LeadStatusSelect
-                              leadId={lead.id}
-                              status={lead.status}
-                            />
+                            <StatusBadge status={lead.status} />
                           </TableCell>
                           <TableCell className="pr-3! text-right">
                             <LeadActionsMenu
