@@ -43,11 +43,11 @@ export function LeadStatusSelect({ leadId, status }: LeadStatusSelectProps) {
     >
       <SelectTrigger
         className={cn(
-          'h-7 w-auto min-w-[106px] gap-1.5 rounded-full border-0 px-2.5 text-xs font-semibold shadow-none focus-visible:ring-1',
+          'h-6.5! w-auto min-w-[92px] gap-1 rounded-full border-0 px-2 text-[11px] font-semibold shadow-none focus-visible:ring-1',
           style.badge,
         )}
       >
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
           <StatusIcon status={label} className="size-3 shrink-0" />
           <span>{label}</span>
         </span>

@@ -4,10 +4,12 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Columns3,
   Download,
   Filter,
   Flag,
   Hourglass,
+  List,
   Loader2,
   Mail,
   Phone,
@@ -26,6 +28,15 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -47,7 +58,7 @@ import {
   getAvatarToneClass,
 } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
-import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
+import { LEAD_STATUSES, type ActiveSource, type LeadRecord } from '@/types/lead'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
 import { PlatformBadge } from './components/LeadBadges'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
@@ -62,14 +73,91 @@ import { resolveSourceName } from './lib/lead-summary'
 
 const EMPTY_LEADS: LeadRecord[] = []
 
+type OptionalColumn =
+  | 'email'
+  | 'city'
+  | 'platform'
+  | 'timeline'
+  | 'source'
+  | 'leadDate'
+
+const COLUMN_OPTIONS: Array<{ key: OptionalColumn; label: string }> = [
+  { key: 'email', label: 'Email' },
+  { key: 'city', label: 'City' },
+  { key: 'platform', label: 'Platform' },
+  { key: 'timeline', label: 'Start Your Project' },
+  { key: 'source', label: 'Source' },
+  { key: 'leadDate', label: 'Lead Date' },
+]
+
+function exportLeadsCsv(rows: LeadRecord[], sources: ActiveSource[]) {
+  if (rows.length === 0) return
+  const headers = [
+    'Sl. No',
+    'Full Name',
+    'Phone Number',
+    'Email',
+    'City',
+    'Platform',
+    'Start Your Project',
+    'Source',
+    'Lead Date',
+    'Status',
+  ]
+  const escape = (val: unknown) =>
+    `"${String(val ?? '').replace(/"/g, '""')}"`
+  const lines = [
+    headers.map(escape).join(','),
+    ...rows.map((lead, idx) =>
+      [
+        idx + 1,
+        lead.full_name,
+        lead.phone_number,
+        lead.email ?? '',
+        lead.city ?? '',
+        lead.platform ?? '',
+        formatProjectTimeline(lead.start_your_project),
+        resolveSourceName(lead, sources),
+        lead.lead_date ?? '',
+        lead.status,
+      ]
+        .map(escape)
+        .join(','),
+    ),
+  ]
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `leads-page-${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export function AllLeadsPage() {
   const [searchParams] = useSearchParams()
   const initialQuery = searchParams.get('q') ?? ''
   const [page, setPage] = useState(1)
-  const [search, setSearch] = useState(initialQuery)
-  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery)
-  const [sourceFilter, setSourceFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
+
+  // Draft & applied server-side filter states
+  const [draftSearch, setDraftSearch] = useState(initialQuery)
+  const [draftSource, setDraftSource] = useState('all')
+  const [draftStatus, setDraftStatus] = useState('all')
+
+  const [appliedSearch, setAppliedSearch] = useState(initialQuery)
+  const [appliedSource, setAppliedSource] = useState('all')
+  const [appliedStatus, setAppliedStatus] = useState('all')
+
+  const [selectedIds, setSelectedIds] = useState<Array<string | number>>([])
+  const [visibleCols, setVisibleCols] = useState<Record<OptionalColumn, boolean>>({
+    email: true,
+    city: true,
+    platform: true,
+    timeline: true,
+    source: true,
+    leadDate: true,
+  })
+
   const [dialogState, setDialogState] = useState<{
     id: string | number | null
     mode: 'view' | 'edit'
@@ -81,17 +169,17 @@ export function AllLeadsPage() {
 
   useEffect(() => {
     const q = searchParams.get('q') ?? ''
-    setSearch(q)
-    setDebouncedSearch(q)
+    setDraftSearch(q)
+    setAppliedSearch(q)
     setPage(1)
   }, [searchParams])
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(search)
+      setAppliedSearch(draftSearch)
     }, 350)
     return () => clearTimeout(timer)
-  }, [search])
+  }, [draftSearch])
 
   const { data: dashboard } = useDashboardQuery()
   const {
@@ -100,9 +188,9 @@ export function AllLeadsPage() {
     isFetching,
   } = useLeadsQuery({
     page,
-    search: debouncedSearch,
-    source_id: sourceFilter,
-    status: statusFilter,
+    search: appliedSearch,
+    source_id: appliedSource,
+    status: appliedStatus,
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
   const totalLeads = leadsData?.total ?? leads.length
@@ -122,6 +210,40 @@ export function AllLeadsPage() {
     [dashboard, totalLeads],
   )
 
+  const allOnPageSelected =
+    leads.length > 0 && leads.every((l) => selectedIds.includes(l.id))
+
+  const toggleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedIds(leads.map((l) => l.id))
+    } else {
+      setSelectedIds([])
+    }
+  }
+
+  const toggleRow = (id: string | number, checked: boolean) => {
+    setSelectedIds((prev) =>
+      checked ? [...prev, id] : prev.filter((item) => item !== id),
+    )
+  }
+
+  const handleApplyFilters = () => {
+    setAppliedSearch(draftSearch.trim())
+    setAppliedSource(draftSource)
+    setAppliedStatus(draftStatus)
+    setPage(1)
+  }
+
+  const handleResetFilters = () => {
+    setDraftSearch('')
+    setDraftSource('all')
+    setDraftStatus('all')
+    setAppliedSearch('')
+    setAppliedSource('all')
+    setAppliedStatus('all')
+    setPage(1)
+  }
+
   const handleDelete = (id: string | number, name: string) => {
     setDeleteTarget({ id, name })
   }
@@ -135,14 +257,6 @@ export function AllLeadsPage() {
     } catch {
       toast.error('Failed to delete lead.')
     }
-  }
-
-  const handleResetFilters = () => {
-    setSearch('')
-    setDebouncedSearch('')
-    setSourceFilter('all')
-    setStatusFilter('all')
-    setPage(1)
   }
 
   const summaryCards = [
@@ -197,7 +311,7 @@ export function AllLeadsPage() {
   ]
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="All Leads"
         subtitle="Manage, filter and take action on all your leads."
@@ -231,13 +345,14 @@ export function AllLeadsPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {summaryCards.map((item) => {
           const Icon = item.icon
-          const active = statusFilter === item.status
+          const active = appliedStatus === item.status
           return (
             <button
               key={item.label}
               type="button"
               onClick={() => {
-                setStatusFilter(item.status)
+                setDraftStatus(item.status)
+                setAppliedStatus(item.status)
                 setPage(1)
               }}
               className={cn(
@@ -248,14 +363,14 @@ export function AllLeadsPage() {
             >
               <div
                 className={cn(
-                  'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                  'flex size-10 shrink-0 items-center justify-center rounded-xl',
                   item.iconBg,
                 )}
               >
-                <Icon className="size-4" />
+                <Icon className="size-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-lg font-bold leading-tight text-foreground">
+                <p className="text-xl font-bold leading-tight text-foreground">
                   {item.count}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
@@ -280,9 +395,11 @@ export function AllLeadsPage() {
               Source
             </p>
             <Select
-              value={sourceFilter}
+              value={draftSource}
               onValueChange={(val) => {
-                setSourceFilter(val ?? 'all')
+                const next = val ?? 'all'
+                setDraftSource(next)
+                setAppliedSource(next)
                 setPage(1)
               }}
             >
@@ -305,9 +422,11 @@ export function AllLeadsPage() {
               Status
             </p>
             <Select
-              value={statusFilter}
+              value={draftStatus}
               onValueChange={(val) => {
-                setStatusFilter(val ?? 'all')
+                const next = val ?? 'all'
+                setDraftStatus(next)
+                setAppliedStatus(next)
                 setPage(1)
               }}
             >
@@ -330,9 +449,9 @@ export function AllLeadsPage() {
               Search
             </p>
             <Input
-              value={search}
+              value={draftSearch}
               onChange={(e) => {
-                setSearch(e.target.value)
+                setDraftSearch(e.target.value)
                 setPage(1)
               }}
               placeholder="Search name, phone, email or city..."
@@ -340,38 +459,98 @@ export function AllLeadsPage() {
             />
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleResetFilters}
-            className="h-9 w-full gap-1.5 border-brand-border text-primary hover:bg-brand-soft sm:ml-auto sm:w-auto"
-          >
-            <RotateCcw className="size-3.5" />
-            Clear
-          </Button>
+          <div className="flex items-center gap-2 sm:ml-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleResetFilters}
+              className="h-9 gap-1.5 border-brand-border text-primary hover:bg-brand-soft"
+            >
+              <RotateCcw className="size-3.5" />
+              Clear
+            </Button>
+            <Button
+              type="button"
+              onClick={handleApplyFilters}
+              className="bg-brand-gradient h-9 gap-1.5 text-white shadow-xs hover:opacity-95"
+            >
+              <Filter className="size-3.5" />
+              Apply Filters
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
       {/* Leads List Card */}
       <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3.5">
-          <CardTitle className="text-base font-bold">
-            Leads List ({totalLeads})
-          </CardTitle>
-          <div className="flex items-center gap-2">
+        <CardHeader className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <List className="size-4 text-primary" />
+            <CardTitle className="text-base font-bold">
+              Leads List ({totalLeads})
+            </CardTitle>
+            {selectedIds.length > 0 ? (
+              <Badge variant="secondary" className="bg-brand-soft text-primary">
+                {selectedIds.length} selected
+              </Badge>
+            ) : null}
             {isFetching && !isLoading ? (
               <Loader2 className="size-4 animate-spin text-primary" />
             ) : null}
-            <Link
-              to="/reports"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'gap-1.5 bg-card',
-              )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={leads.length === 0}
+              onClick={() => {
+                const targetRows =
+                  selectedIds.length > 0
+                    ? leads.filter((l) => selectedIds.includes(l.id))
+                    : leads
+                exportLeadsCsv(targetRows, sources)
+              }}
+              className="h-8 gap-1.5 bg-card"
             >
               <Download className="size-3.5" />
               Export
-            </Link>
+            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 bg-card"
+                  />
+                }
+              >
+                <Columns3 className="size-3.5" />
+                Columns
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuLabel>Toggle Columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {COLUMN_OPTIONS.map((col) => (
+                  <DropdownMenuCheckboxItem
+                    key={col.key}
+                    checked={visibleCols[col.key]}
+                    onCheckedChange={(checked) =>
+                      setVisibleCols((prev) => ({
+                        ...prev,
+                        [col.key]: Boolean(checked),
+                      }))
+                    }
+                  >
+                    {col.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardHeader>
 
@@ -386,8 +565,8 @@ export function AllLeadsPage() {
             </div>
           ) : (
             <>
-              {/* Mobile Card View */}
-              <div className="divide-y divide-border md:hidden">
+              {/* Mobile & Tablet Card View */}
+              <div className="divide-y divide-border lg:hidden">
                 {leads.map((lead, idx) => {
                   const slNo = (leadsData?.from ?? 1) + idx
                   const sourceLabel = resolveSourceName(lead, sources)
@@ -448,7 +627,8 @@ export function AllLeadsPage() {
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          <Calendar className="size-3" />
                           {lead.lead_date || '—'}
                         </span>
                         <LeadActionsMenu
@@ -468,37 +648,70 @@ export function AllLeadsPage() {
               </div>
 
               {/* Desktop Table View */}
-              <div className="hidden overflow-x-auto md:block">
-                <Table>
+              <div className="hidden overflow-x-auto lg:block">
+                <Table className="text-xs [&_td]:px-2 [&_td]:py-2.5 [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-[11px] [&_th]:font-semibold">
                   <TableHeader>
                     <TableRow className="bg-muted/70">
-                      <TableHead>Sl. No</TableHead>
+                      <TableHead className="w-8 pl-3!">
+                        <Checkbox
+                          checked={allOnPageSelected}
+                          onCheckedChange={(checked) =>
+                            toggleSelectAll(Boolean(checked))
+                          }
+                          aria-label="Select all leads on page"
+                        />
+                      </TableHead>
+                      <TableHead className="w-12 whitespace-nowrap">
+                        Sl. No
+                      </TableHead>
                       <TableHead>Full Name</TableHead>
-                      <TableHead>Phone Number</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>City</TableHead>
-                      <TableHead>Platform</TableHead>
-                      <TableHead>Start Your Project</TableHead>
-                      <TableHead>Source</TableHead>
-                      <TableHead>Lead Date</TableHead>
+                      <TableHead>Phone</TableHead>
+                      {visibleCols.email ? <TableHead>Email</TableHead> : null}
+                      {visibleCols.city ? <TableHead>City</TableHead> : null}
+                      {visibleCols.platform ? (
+                        <TableHead>Platform</TableHead>
+                      ) : null}
+                      {visibleCols.timeline ? (
+                        <TableHead className="whitespace-nowrap">
+                          Timeline
+                        </TableHead>
+                      ) : null}
+                      {visibleCols.source ? (
+                        <TableHead>Source</TableHead>
+                      ) : null}
+                      {visibleCols.leadDate ? (
+                        <TableHead className="whitespace-nowrap">
+                          Lead Date
+                        </TableHead>
+                      ) : null}
                       <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="pr-3! text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {leads.map((lead, idx) => {
                       const slNo = (leadsData?.from ?? 1) + idx
+                      const checked = selectedIds.includes(lead.id)
                       return (
                         <TableRow key={String(lead.id)}>
+                          <TableCell className="pl-3!">
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={(val) =>
+                                toggleRow(lead.id, Boolean(val))
+                              }
+                              aria-label={`Select ${lead.full_name}`}
+                            />
+                          </TableCell>
                           <TableCell className="font-medium text-muted-foreground">
                             {slNo}
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-2.5">
-                              <Avatar className="size-8 shrink-0">
+                            <div className="flex items-center gap-2">
+                              <Avatar className="size-7 shrink-0">
                                 <AvatarFallback
                                   className={cn(
-                                    'text-xs font-semibold',
+                                    'text-[11px] font-semibold',
                                     getAvatarToneClass(lead.full_name),
                                   )}
                                 >
@@ -507,61 +720,73 @@ export function AllLeadsPage() {
                                     .toUpperCase()}
                                 </AvatarFallback>
                               </Avatar>
-                              <span className="font-medium whitespace-nowrap">
+                              <span className="max-w-[125px] truncate font-medium">
                                 {lead.full_name}
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Phone className="size-3 text-muted-foreground" />
+                          <TableCell className="whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="size-3 shrink-0 text-muted-foreground" />
                               {lead.phone_number || '—'}
                             </span>
                           </TableCell>
-                          <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
-                            {lead.email ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                <Mail className="size-3 shrink-0" />
-                                <span className="truncate">{lead.email}</span>
+                          {visibleCols.email ? (
+                            <TableCell className="max-w-[140px] text-muted-foreground">
+                              {lead.email ? (
+                                <span className="flex items-center gap-1">
+                                  <Mail className="size-3 shrink-0" />
+                                  <span className="truncate">{lead.email}</span>
+                                </span>
+                              ) : (
+                                '—'
+                              )}
+                            </TableCell>
+                          ) : null}
+                          {visibleCols.city ? (
+                            <TableCell>
+                              {lead.city ? (
+                                <Badge
+                                  variant="secondary"
+                                  className="bg-source-website-bg text-source-website max-w-[95px] truncate px-2 py-0.5 text-[11px]"
+                                >
+                                  {lead.city}
+                                </Badge>
+                              ) : (
+                                '—'
+                              )}
+                            </TableCell>
+                          ) : null}
+                          {visibleCols.platform ? (
+                            <TableCell>
+                              <PlatformBadge platform={lead.platform} />
+                            </TableCell>
+                          ) : null}
+                          {visibleCols.timeline ? (
+                            <TableCell className="max-w-[105px] truncate whitespace-nowrap text-muted-foreground">
+                              {formatProjectTimeline(lead.start_your_project)}
+                            </TableCell>
+                          ) : null}
+                          {visibleCols.source ? (
+                            <TableCell className="font-medium whitespace-nowrap">
+                              {resolveSourceName(lead, sources)}
+                            </TableCell>
+                          ) : null}
+                          {visibleCols.leadDate ? (
+                            <TableCell className="whitespace-nowrap text-muted-foreground">
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="size-3 shrink-0 text-muted-foreground" />
+                                {lead.lead_date || '—'}
                               </span>
-                            ) : (
-                              '—'
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {lead.city ? (
-                              <Badge
-                                variant="secondary"
-                                className="bg-source-website-bg text-source-website max-w-[130px] truncate whitespace-nowrap"
-                              >
-                                {lead.city}
-                              </Badge>
-                            ) : (
-                              '—'
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <PlatformBadge platform={lead.platform} />
-                          </TableCell>
-                          <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
-                            {formatProjectTimeline(lead.start_your_project)}
-                          </TableCell>
-                          <TableCell className="text-xs font-medium whitespace-nowrap">
-                            {resolveSourceName(lead, sources)}
-                          </TableCell>
-                          <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Calendar className="size-3.5 text-muted-foreground" />
-                              {lead.lead_date || '—'}
-                            </span>
-                          </TableCell>
+                            </TableCell>
+                          ) : null}
                           <TableCell>
                             <LeadStatusSelect
                               leadId={lead.id}
                               status={lead.status}
                             />
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="pr-3! text-right">
                             <LeadActionsMenu
                               onView={() =>
                                 setDialogState({ id: lead.id, mode: 'view' })

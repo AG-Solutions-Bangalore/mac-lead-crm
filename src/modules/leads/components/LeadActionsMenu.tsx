@@ -28,11 +28,11 @@ export function LeadActionsMenu({
         variant="ghost"
         size="icon"
         onClick={onView}
-        className="size-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         aria-label="View lead"
         title="View lead"
       >
-        <Eye className="size-4" />
+        <Eye className="size-3.5" />
       </Button>
 
       <Button
@@ -40,11 +40,11 @@ export function LeadActionsMenu({
         variant="ghost"
         size="icon"
         onClick={onEdit}
-        className="size-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         aria-label="Edit lead"
         title="Edit lead"
       >
-        <Pencil className="size-4" />
+        <Pencil className="size-3.5" />
       </Button>
 
       <DropdownMenu>
@@ -54,13 +54,13 @@ export function LeadActionsMenu({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="More actions"
               title="More actions"
             />
           }
         >
-          <MoreHorizontal className="size-4" />
+          <MoreHorizontal className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-36">
           <DropdownMenuItem onClick={onView}>
