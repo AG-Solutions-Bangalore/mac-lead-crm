@@ -10,7 +10,7 @@ import {
 
 interface LeadActionsMenuProps {
   onView: () => void
-  onEdit: () => void
+  onEdit?: () => void
   onDelete?: () => void
   isDeleting?: boolean
 }
@@ -35,17 +35,19 @@ export function LeadActionsMenu({
         <Eye className="size-3.5" />
       </Button>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onEdit}
-        className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-        aria-label="Edit lead"
-        title="Edit lead"
-      >
-        <Pencil className="size-3.5" />
-      </Button>
+      {onEdit ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onEdit}
+          className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label="Edit lead"
+          title="Edit lead"
+        >
+          <Pencil className="size-3.5" />
+        </Button>
+      ) : null}
 
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -67,10 +69,12 @@ export function LeadActionsMenu({
             <Eye className="mr-2 size-3.5" />
             View Details
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onEdit}>
-            <Pencil className="mr-2 size-3.5" />
-            Edit Lead
-          </DropdownMenuItem>
+          {onEdit ? (
+            <DropdownMenuItem onClick={onEdit}>
+              <Pencil className="mr-2 size-3.5" />
+              Edit Lead
+            </DropdownMenuItem>
+          ) : null}
           {onDelete ? (
             <>
               <DropdownMenuSeparator />

@@ -31,12 +31,14 @@ import { StatusBadge } from './LeadBadges'
 interface LeadDetailDialogProps {
   leadId: string | number | null
   initialMode?: 'view' | 'edit'
+  readOnly?: boolean
   onClose: () => void
 }
 
 export function LeadDetailDialog({
   leadId,
   initialMode = 'view',
+  readOnly = false,
   onClose,
 }: LeadDetailDialogProps) {
   const { data: lead, isLoading } = useLeadDetailQuery(leadId)
@@ -133,7 +135,7 @@ export function LeadDetailDialog({
               ) : null}
             </div>
 
-            {isEditing ? (
+            {isEditing && !readOnly ? (
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <Label>Status</Label>
@@ -175,7 +177,7 @@ export function LeadDetailDialog({
             )}
 
             <DialogFooter>
-              {isEditing ? (
+              {isEditing && !readOnly ? (
                 <>
                   <Button
                     type="button"
@@ -210,13 +212,15 @@ export function LeadDetailDialog({
                   <Button type="button" variant="outline" onClick={onClose}>
                     Close
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                    className="bg-brand-gradient text-white hover:opacity-95"
-                  >
-                    Edit Status / Remarks
-                  </Button>
+                  {!readOnly ? (
+                    <Button
+                      type="button"
+                      onClick={() => setIsEditing(true)}
+                      className="bg-brand-gradient text-white hover:opacity-95"
+                    >
+                      Edit Status / Remarks
+                    </Button>
+                  ) : null}
                 </>
               )}
             </DialogFooter>

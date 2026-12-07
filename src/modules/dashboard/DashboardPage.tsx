@@ -43,9 +43,11 @@ import { getAvatarToneClass } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import { ExportLeadsMenu } from '@/modules/leads/components/ExportLeadsMenu'
 import { LeadActionsMenu } from '@/modules/leads/components/LeadActionsMenu'
-import { PlatformBadge } from '@/modules/leads/components/LeadBadges'
+import {
+  PlatformBadge,
+  StatusBadge,
+} from '@/modules/leads/components/LeadBadges'
 import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
-import { LeadStatusSelect } from '@/modules/leads/components/LeadStatusSelect'
 import {
   useActiveSourcesQuery,
   useDashboardQuery,
@@ -480,7 +482,6 @@ export function DashboardPage() {
               sources={sources}
               activeStatus={activeStatus}
               onView={(id) => setDialogState({ id, mode: 'view' })}
-              onEdit={(id) => setDialogState({ id, mode: 'edit' })}
               onDelete={(id, name) => setDeleteTarget({ id, name })}
             />
           ) : (
@@ -510,10 +511,7 @@ export function DashboardPage() {
                           </p>
                         </div>
                       </div>
-                      <LeadStatusSelect
-                        leadId={lead.id}
-                        status={lead.status}
-                      />
+                      <StatusBadge status={lead.status} />
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       <div className="flex items-center gap-2">
@@ -526,9 +524,6 @@ export function DashboardPage() {
                       <LeadActionsMenu
                         onView={() =>
                           setDialogState({ id: lead.id, mode: 'view' })
-                        }
-                        onEdit={() =>
-                          setDialogState({ id: lead.id, mode: 'edit' })
                         }
                         onDelete={() =>
                           setDeleteTarget({
@@ -612,10 +607,7 @@ export function DashboardPage() {
                           <PlatformBadge platform={lead.platform} />
                         </TableCell>
                         <TableCell>
-                          <LeadStatusSelect
-                            leadId={lead.id}
-                            status={lead.status}
-                          />
+                          <StatusBadge status={lead.status} />
                         </TableCell>
                         <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
@@ -627,9 +619,6 @@ export function DashboardPage() {
                           <LeadActionsMenu
                             onView={() =>
                               setDialogState({ id: lead.id, mode: 'view' })
-                            }
-                            onEdit={() =>
-                              setDialogState({ id: lead.id, mode: 'edit' })
                             }
                             onDelete={() =>
                               setDeleteTarget({
@@ -652,6 +641,7 @@ export function DashboardPage() {
       <LeadDetailDialog
         leadId={dialogState.id}
         initialMode={dialogState.mode}
+        readOnly
         onClose={() => setDialogState({ id: null, mode: 'view' })}
       />
 

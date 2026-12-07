@@ -7,7 +7,6 @@ import {
   PlatformBadge,
   StatusBadge,
 } from '@/modules/leads/components/LeadBadges'
-import { LeadStatusSelect } from '@/modules/leads/components/LeadStatusSelect'
 import { resolveSourceName } from '@/modules/leads/lib/lead-summary'
 import { LEAD_STATUSES, type ActiveSource, type LeadRecord } from '@/types/lead'
 
@@ -16,7 +15,6 @@ interface LeadKanbanBoardProps {
   sources: ActiveSource[]
   activeStatus: string
   onView: (id: string | number) => void
-  onEdit: (id: string | number) => void
   onDelete: (id: string | number, name: string) => void
 }
 
@@ -25,7 +23,6 @@ export function LeadKanbanBoard({
   sources,
   activeStatus,
   onView,
-  onEdit,
   onDelete,
 }: LeadKanbanBoardProps) {
   const columns =
@@ -108,7 +105,6 @@ export function LeadKanbanBoard({
                       </div>
                       <LeadActionsMenu
                         onView={() => onView(lead.id)}
-                        onEdit={() => onEdit(lead.id)}
                         onDelete={() => onDelete(lead.id, lead.full_name)}
                       />
                     </div>
@@ -140,10 +136,7 @@ export function LeadKanbanBoard({
                       <span className="text-[11px] font-medium text-muted-foreground">
                         {resolveSourceName(lead, sources)}
                       </span>
-                      <LeadStatusSelect
-                        leadId={lead.id}
-                        status={lead.status}
-                      />
+                      <StatusBadge status={lead.status} />
                     </div>
                   </div>
                 ))
