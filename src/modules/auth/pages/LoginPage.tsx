@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  LockKeyhole,
+  UserRound,
+} from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -110,14 +118,14 @@ export function LoginPage() {
           }
         />
 
-        <button
+        <Button
           type="submit"
           disabled={loginMutation.isPending}
-          className="btn mt-2 w-full border-0 bg-base-content text-base-100 shadow-[0_12px_30px_-14px_rgba(12,10,9,0.4)] hover:bg-base-content/85"
+          className="bg-brand-gradient mt-2 h-11 w-full gap-2 rounded-xl text-white shadow-sm hover:opacity-95"
         >
           {loginMutation.isPending ? (
             <>
-              <span className="loading loading-spinner loading-sm" />
+              <Loader2 className="size-4 animate-spin" />
               Signing in...
             </>
           ) : (
@@ -126,7 +134,7 @@ export function LoginPage() {
               <ArrowRight className="size-4" />
             </>
           )}
-        </button>
+        </Button>
       </form>
 
       <div className="mt-6 flex items-center gap-3">

@@ -34,7 +34,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<AppTheme>(getInitialTheme)
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    const root = document.documentElement
+    root.classList.toggle('dark', theme === 'dark')
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme)
     } catch {
@@ -73,14 +74,14 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     <button
       type="button"
       onClick={toggleTheme}
-      className={`btn btn-circle btn-sm shrink-0 border border-base-300 bg-base-100 text-base-content hover:bg-base-300 ${className}`}
+      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted ${className}`}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
     >
       {isDark ? (
-        <Sun className="size-4 shrink-0 text-warning" strokeWidth={2.2} />
+        <Sun className="size-4 shrink-0 text-amber-400" strokeWidth={2} />
       ) : (
-        <Moon className="size-4 shrink-0 text-primary" strokeWidth={2.2} />
+        <Moon className="size-4 shrink-0 text-primary" strokeWidth={2} />
       )}
     </button>
   )

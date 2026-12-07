@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { KeyRound, Moon, Sun } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { useTheme } from '@/lib/theme'
 import { ChangePasswordDialog } from '@/modules/auth'
 
@@ -16,55 +24,64 @@ export function SettingsPage() {
       />
 
       <div className="grid max-w-3xl gap-6 md:grid-cols-2">
-        <div className="card border border-base-300 bg-base-200 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title text-base">Appearance</h2>
-            <p className="text-sm opacity-70">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Appearance</CardTitle>
+            <CardDescription>
               Switch between Light and Dark mode for your workspace.
-            </p>
-            <div className="card-actions mt-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={`btn btn-sm ${
-                  theme === 'light' ? 'btn-primary' : 'btn-outline'
-                }`}
-              >
-                <Sun className="size-4" />
-                Light
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={`btn btn-sm ${
-                  theme === 'dark' ? 'btn-primary' : 'btn-outline'
-                }`}
-              >
-                <Moon className="size-4" />
-                Dark
-              </button>
-            </div>
-          </div>
-        </div>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={theme === 'light' ? 'default' : 'outline'}
+              onClick={() => setTheme('light')}
+              className={
+                theme === 'light'
+                  ? 'bg-brand-gradient gap-2 text-white'
+                  : 'gap-2'
+              }
+            >
+              <Sun className="size-4" />
+              Light
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={theme === 'dark' ? 'default' : 'outline'}
+              onClick={() => setTheme('dark')}
+              className={
+                theme === 'dark'
+                  ? 'bg-brand-gradient gap-2 text-white'
+                  : 'gap-2'
+              }
+            >
+              <Moon className="size-4" />
+              Dark
+            </Button>
+          </CardContent>
+        </Card>
 
-        <div className="card border border-base-300 bg-base-200 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title text-base">Account Security</h2>
-            <p className="text-sm opacity-70">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Account Security</CardTitle>
+            <CardDescription>
               Update your login password anytime using your current password.
-            </p>
-            <div className="card-actions mt-3">
-              <button
-                type="button"
-                onClick={() => setChangePwdOpen(true)}
-                className="btn btn-primary btn-sm"
-              >
-                <KeyRound className="size-4" />
-                Change Password
-              </button>
-            </div>
-          </div>
-        </div>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setChangePwdOpen(true)}
+              className="bg-brand-gradient gap-2 text-white hover:opacity-95"
+            >
+              <KeyRound className="size-4" />
+              Change Password
+            </Button>
+          </CardContent>
+        </Card>
       </div>
 
       <ChangePasswordDialog

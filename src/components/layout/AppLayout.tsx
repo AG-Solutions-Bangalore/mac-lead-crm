@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BarChart3,
+  Bell,
   ChevronDown,
   Home,
   KeyRound,
@@ -10,11 +11,23 @@ import {
   Search,
   Settings,
   Users,
+  X,
 } from 'lucide-react'
 import { Blobatar } from '@blobatar/react'
 import { useGaze } from '@blobatar/react/gaze'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { ThemeToggle } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 import { ChangePasswordDialog, useAuth } from '@/modules/auth'
 
 const NAV_ITEMS = [
@@ -29,9 +42,9 @@ export function AppLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [changePwdOpen, setChangePwdOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
-  const drawerToggleRef = useRef<HTMLInputElement>(null)
   const { ref: avatarGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
   const { ref: logoGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
 
@@ -54,75 +67,152 @@ export function AppLayout() {
     navigate(q ? `/leads?q=${encodeURIComponent(q)}` : '/leads')
   }
 
-  const closeDropdown = () => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-  }
-
-  const closeMobileDrawer = () => {
-    if (drawerToggleRef.current) {
-      drawerToggleRef.current.checked = false
-    }
-  }
-
   const handleLogout = () => {
-    closeDropdown()
     logout()
     navigate('/login', { replace: true })
   }
 
-  return (
-    <div className="drawer min-h-screen bg-base-100 text-base-content lg:drawer-open">
-      <input
-        ref={drawerToggleRef}
-        id="crm-drawer"
-        type="checkbox"
-        className="drawer-toggle"
+  const sidebarContent = (
+    <div className="bg-sidebar-gradient relative flex h-full w-52 flex-col justify-between overflow-hidden border-r border-sidebar-border text-sidebar-foreground">
+      {/* Subtle decorative glow at bottom like design */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-16 -left-16 size-48 rounded-full bg-sidebar-primary/25 blur-3xl"
       />
+      <div className="relative z-10">
+        {/* Brand Logo */}
+        <div className="flex items-center justify-between px-4 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 shrink-0 [&>*]:block [&>*]:size-full">
+              <Blobatar
+                ref={logoGazeRef}
+                name="ML"
+                size={32}
+                animate="always"
+              />
+            </div>
+            <div className="leading-tight">
+              <p className="text-sm font-bold text-sidebar-foreground">
+                Mac Lead
+              </p>
+              <p className="text-[10px] font-medium tracking-wider text-sidebar-muted uppercase">
+                CRM
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="rounded-lg p-1.5 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground lg:hidden"
+            aria-label="Close navigation"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
 
-      <div className="drawer-content flex min-w-0 max-w-full flex-col overflow-x-hidden">
-        {/* Top Navbar */}
-        <header className="navbar sticky top-0 z-20 w-full border-b border-base-300 bg-base-200 px-3 sm:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <label
-              htmlFor="crm-drawer"
-              className="btn btn-circle btn-sm shrink-0 border border-base-300 bg-base-100 text-base-content hover:bg-base-300 lg:hidden"
+        {/* Navigation */}
+        <nav className="mt-1 space-y-1 px-2.5" aria-label="Main navigation">
+          {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                  isActive
+                    ? 'bg-brand-gradient text-sidebar-primary-foreground shadow-md'
+                    : 'text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                )
+              }
+            >
+              <Icon className="size-4 shrink-0" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      <div className="relative z-10 border-t border-sidebar-border px-4 py-3.5 text-xs text-sidebar-muted">
+        Mac Lead CRM v1.0
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      {/* Desktop Sidebar (fixed height, never scrolls) */}
+      <aside className="hidden h-full shrink-0 lg:block">{sidebarContent}</aside>
+
+      {/* Mobile Sidebar Drawer */}
+      {mobileMenuOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 h-full">{sidebarContent}</aside>
+        </div>
+      ) : null}
+
+      {/* Main Content Shell (only main scrolls) */}
+      <div className="flex h-full min-w-0 max-w-full flex-1 flex-col overflow-hidden">
+        {/* Topbar */}
+        <header className="flex h-16 w-full shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setMobileMenuOpen(true)}
+              className="size-9 shrink-0 lg:hidden"
               aria-label="Open navigation"
             >
-              <Menu className="size-4 shrink-0" strokeWidth={2.2} />
-            </label>
+              <Menu className="size-4" />
+            </Button>
 
             <form
               onSubmit={handleSearchSubmit}
-              className="min-w-0 flex-1 max-w-md"
+              className="relative min-w-0 max-w-md flex-1"
             >
-              <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-                <Search className="size-4 opacity-60" />
-                <input
-                  ref={searchRef}
-                  type="search"
-                  value={globalSearch}
-                  onChange={(e) => setGlobalSearch(e.target.value)}
-                  placeholder="Search leads, customers, phone or email..."
-                  className="grow text-sm"
-                />
-                
-              </label>
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={searchRef}
+                type="search"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Search leads, customers, phone or email..."
+                className="h-9 bg-muted pr-16 pl-9 text-sm"
+              />
+              <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block">
+                Ctrl + K
+              </kbd>
             </form>
           </div>
 
-          <div className="ml-2 flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <ThemeToggle className="hidden sm:inline-flex" />
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
 
-  
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative size-9 text-muted-foreground hover:text-foreground"
+              aria-label="Notifications"
+            >
+              <Bell className="size-4" />
+              <span className="absolute top-2 right-2 size-2 rounded-full bg-status-canceled" />
+            </Button>
 
-              <div className="dropdown dropdown-end">
-                <div
-                  tabIndex={0}
-                  role="button"
-                  className="btn btn-ghost flex h-auto items-center gap-2.5 px-2 py-1.5"
-                >
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    className="flex h-auto items-center gap-2.5 px-2 py-1 hover:bg-muted"
+                  />
+                }
+              >
                 <div className="size-8 shrink-0 [&>*]:block [&>*]:size-full">
                   <Blobatar
                     ref={avatarGazeRef}
@@ -131,117 +221,45 @@ export function AppLayout() {
                     animate="always"
                   />
                 </div>
-                  <div className="hidden text-left leading-tight sm:block">
-                    <p className="text-sm font-semibold">{displayName}</p>
-                    <p className="text-xs opacity-60">
-                      {user?.email || 'CRM User'}
-                    </p>
-                  </div>
-                  <ChevronDown className="size-4 opacity-60" />
-              </div>
-              <ul
-                tabIndex={0}
-                className="menu dropdown-content z-30 mt-3 w-64 rounded-box border border-base-300 bg-base-200 p-3 shadow-xl"
-              >
-                <li className="menu-title">My Account</li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeDropdown()
-                      setChangePwdOpen(true)
-                    }}
-                  >
-                    <KeyRound className="size-4" />
-                    Change Password
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeDropdown()
-                      navigate('/settings')
-                    }}
-                  >
-                    <Settings className="size-4" />
-                    Settings
-                  </button>
-                </li>
-                <div className="divider my-1" />
-                <li>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="text-error"
-                  >
-                    <LogOut className="size-4" />
-                    Sign out
-                  </button>
-                </li>
-              </ul>
-            </div>
+                <div className="hidden text-left leading-tight sm:block">
+                  <p className="text-sm font-semibold text-foreground">
+                    {displayName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {user?.email || 'Admin'}
+                  </p>
+                </div>
+                <ChevronDown className="size-4 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setChangePwdOpen(true)}>
+                  <KeyRound className="mr-2 size-4" />
+                  Change Password
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/settings')}>
+                  <Settings className="mr-2 size-4" />
+                  Settings
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="text-destructive"
+                >
+                  <LogOut className="mr-2 size-4" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        {/* Main Page Content */}
-        <main className="w-full min-w-0 flex-1 p-3 sm:p-6">
+        {/* Page Body (scrolls independently) */}
+        <main className="w-full min-w-0 flex-1 overflow-y-auto p-3 sm:p-6">
           <Outlet />
         </main>
       </div>
-
-      {/* Sidebar Drawer */}
-      <aside className="drawer-side z-30">
-        <label
-          htmlFor="crm-drawer"
-          aria-label="Close sidebar"
-          className="drawer-overlay"
-        />
-            <div className="flex min-h-full w-64 flex-col justify-between border-r border-base-300 bg-base-200">
-          <div>
-            <div className="flex items-center gap-4 px-6 py-6">
-              <div className="size-9 shrink-0 overflow-hidden rounded-full [&>*]:block [&>*]:size-full">
-                <Blobatar
-                  ref={logoGazeRef}
-                  name="ML"
-                  size={36}
-                  animate="always"
-                />
-              </div>
-              <div className="leading-tight">
-                <p className="text-sm font-bold text-base-content">Mac Lead</p>
-                <p className="text-sm font-medium tracking-wider uppercase opacity-60">
-                  CRM
-                </p>
-              </div>
-            </div>
-
-            <ul className="menu w-full gap-2.5 px-5">
-              {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    end={end}
-                    onClick={closeMobileDrawer}
-                    className={({ isActive }) =>
-                      isActive
-                        ? 'rounded-full bg-primary font-semibold text-white text-base py-2.5'
-                        : 'rounded-full text-base-content/75 hover:bg-base-300 hover:text-base-content text-base py-2.5'
-                    }
-                  >
-                    <Icon className="size-5 shrink-0" />
-                    <span>{label}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="border-t border-base-300 px-5 py-4 text-xs opacity-60">
-            Mac Lead CRM v1.0
-          </div>
-        </div>
-      </aside>
 
       <ChangePasswordDialog
         open={changePwdOpen}

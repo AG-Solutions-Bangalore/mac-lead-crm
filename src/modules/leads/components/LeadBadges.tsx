@@ -1,0 +1,89 @@
+import {
+  Check,
+  Flag,
+  Globe,
+  Hourglass,
+  Megaphone,
+  RefreshCw,
+  Share2,
+  Users,
+  X,
+} from 'lucide-react'
+import { getPlatformBadgeClass, getStatusStyle } from '@/lib/status-config'
+import { cn } from '@/lib/utils'
+
+export function StatusIcon({
+  status,
+  className = 'size-3 shrink-0',
+}: {
+  status?: string
+  className?: string
+}) {
+  switch (status) {
+    case 'Ongoing':
+      return <RefreshCw className={className} />
+    case 'Approved':
+      return <Check className={className} />
+    case 'Completed':
+      return <Flag className={className} />
+    case 'Cancel':
+    case 'Canceled':
+      return <X className={className} />
+    default:
+      return <Hourglass className={className} />
+  }
+}
+
+export function StatusBadge({
+  status,
+  className = '',
+}: {
+  status?: string
+  className?: string
+}) {
+  const label = status || 'Pending'
+  const style = getStatusStyle(label)
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+        style.badge,
+        className,
+      )}
+    >
+      <StatusIcon status={label} className="size-3 shrink-0" />
+      <span>{label}</span>
+    </span>
+  )
+}
+
+export function PlatformBadge({
+  platform,
+  className = '',
+}: {
+  platform?: string
+  className?: string
+}) {
+  if (!platform) return <span className="text-muted-foreground">—</span>
+  const key = platform.toLowerCase()
+  const Icon = key.includes('referral')
+    ? Users
+    : key.includes('campaign') || key.includes('ad')
+      ? Megaphone
+      : key.includes('social') || key === 'ig' || key === 'fb'
+        ? Share2
+        : Globe
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+        getPlatformBadgeClass(platform),
+        className,
+      )}
+    >
+      <Icon className="size-3 shrink-0" />
+      <span>{platform}</span>
+    </span>
+  )
+}

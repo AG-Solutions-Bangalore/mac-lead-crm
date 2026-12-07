@@ -1,11 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Lock, User, X } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Lock, User } from 'lucide-react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
-  getApiErrorMessage,
-  getApiMessage,
-  isApiSuccess,
-} from '@/lib/api-response'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useAuth } from '../context/AuthContext'
 import { useChangePasswordMutation } from '../hooks/useAuth'
 
@@ -61,76 +67,66 @@ export function ChangePasswordDialog({
         oldPassword,
         newPassword: newPassword.trim(),
       })
-      if (isApiSuccess(res)) {
-        toast.success(getApiMessage(res, 'Password changed successfully.'))
+      if (res?.code === 200 || res?.status === true || res?.success) {
+        toast.success(res?.message || 'Password changed successfully.')
         setOldPassword('')
         setNewPassword('')
         setConfirmPassword('')
         onOpenChange(false)
       } else {
-        toast.error(getApiMessage(res, 'Failed to change password.'))
+        toast.error(res?.message || 'Failed to change password.')
       }
     } catch (error: unknown) {
-      toast.error(getApiErrorMessage(error, 'Failed to change password.'))
+      const msg =
+        (error as { response?: { data?: { message?: string } }; message?: string })
+          ?.response?.data?.message ||
+        (error as { message?: string })?.message ||
+        'Failed to change password.'
+      toast.error(msg)
     }
   }
 
   return (
-    <dialog className={`modal ${open ? 'modal-open' : ''}`}>
-      <div className="modal-box max-w-md border border-base-300 bg-base-200 shadow-2xl">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-lg font-bold text-base-content">
-              Change Password
-            </h3>
-            <p className="mt-0.5 text-sm text-base-content/70">
-              Update your Mac Lead CRM account password.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="btn btn-ghost btn-sm btn-circle"
-            aria-label="Close modal"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Change Password</DialogTitle>
+          <DialogDescription>
+            Update your Mac Lead CRM account password.
+          </DialogDescription>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">Username</span>
-            </div>
-            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-              <User className="size-4 opacity-60" />
-              <input
-                type="text"
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="cp-username">Username</Label>
+            <div className="relative">
+              <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="cp-username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter username"
-                className="grow"
+                className="pl-9"
               />
-            </label>
-          </label>
-
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">Current Password</span>
             </div>
-            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-              <Lock className="size-4 opacity-60" />
-              <input
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cp-old">Current Password</Label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="cp-old"
                 type={showPasswords ? 'text' : 'password'}
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
                 placeholder="Enter current password"
-                className="grow"
+                className="pr-10 pl-9"
               />
               <button
                 type="button"
                 onClick={() => setShowPasswords((p) => !p)}
-                className="btn btn-ghost btn-xs btn-circle"
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
               >
                 {showPasswords ? (
@@ -139,91 +135,82 @@ export function ChangePasswordDialog({
                   <Eye className="size-4" />
                 )}
               </button>
-            </label>
-          </label>
-
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">New Password</span>
             </div>
-            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-              <Lock className="size-4 opacity-60" />
-              <input
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cp-new">New Password</Label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="cp-new"
                 type={showPasswords ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password"
-                className="grow"
+                className="pl-9"
               />
-            </label>
+            </div>
             {newPassword ? (
-              <div className="mt-2 flex gap-1">
+              <div className="flex gap-1 pt-1">
                 {[0, 1, 2, 3].map((i) => (
                   <div
                     key={i}
                     className={`h-1.5 flex-1 rounded-full ${
                       i < strength
                         ? strength <= 1
-                          ? 'bg-error'
+                          ? 'bg-status-canceled'
                           : strength <= 2
-                            ? 'bg-warning'
-                            : 'bg-success'
-                        : 'bg-base-300'
+                            ? 'bg-status-pending'
+                            : 'bg-status-approved'
+                        : 'bg-border'
                     }`}
                   />
                 ))}
               </div>
             ) : null}
-          </label>
+          </div>
 
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">
-                Confirm New Password
-              </span>
-            </div>
-            <label className="input input-bordered flex w-full items-center gap-2 bg-base-100">
-              <Lock className="size-4 opacity-60" />
-              <input
+          <div className="space-y-1.5">
+            <Label htmlFor="cp-confirm">Confirm New Password</Label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="cp-confirm"
                 type={showPasswords ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm new password"
-                className="grow"
+                className="pl-9"
               />
-            </label>
-          </label>
+            </div>
+          </div>
 
-          <div className="modal-action pt-2">
-            <button
+          <DialogFooter>
+            <Button
               type="button"
-              className="btn btn-outline btn-sm"
+              variant="outline"
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={changeMutation.isPending}
-              className="btn btn-primary btn-sm"
+              className="bg-brand-gradient gap-2 text-white hover:opacity-95"
             >
               {changeMutation.isPending ? (
                 <>
-                  <span className="loading loading-spinner loading-xs" />
+                  <Loader2 className="size-4 animate-spin" />
                   Updating...
                 </>
               ) : (
                 'Update Password'
               )}
-            </button>
-          </div>
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-      <form method="dialog" className="modal-backdrop">
-        <button type="button" onClick={() => onOpenChange(false)}>
-          close
-        </button>
-      </form>
-    </dialog>
+      </DialogContent>
+    </Dialog>
   )
 }

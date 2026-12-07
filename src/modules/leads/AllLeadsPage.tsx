@@ -1,23 +1,55 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
   Filter,
+  Flag,
+  Hourglass,
+  Loader2,
   Mail,
   Phone,
   Plus,
+  RefreshCw,
   RotateCcw,
   Upload,
+  Users,
+  XCircle,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   formatProjectTimeline,
-  getPlatformBadgeClass,
-  getStatusStyle,
+  getAvatarToneClass,
 } from '@/lib/status-config'
+import { cn } from '@/lib/utils'
 import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
+import { PlatformBadge } from './components/LeadBadges'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
 import { LeadStatusSelect } from './components/LeadStatusSelect'
 import {
@@ -62,7 +94,11 @@ export function AllLeadsPage() {
   }, [search])
 
   const { data: dashboard } = useDashboardQuery()
-  const { data: leadsData, isLoading, isFetching } = useLeadsQuery({
+  const {
+    data: leadsData,
+    isLoading,
+    isFetching,
+  } = useLeadsQuery({
     page,
     search: debouncedSearch,
     source_id: sourceFilter,
@@ -85,8 +121,6 @@ export function AllLeadsPage() {
     }),
     [dashboard, totalLeads],
   )
-
-  const paginatedLeads = leads
 
   const handleDelete = (id: string | number, name: string) => {
     setDeleteTarget({ id, name })
@@ -111,18 +145,81 @@ export function AllLeadsPage() {
     setPage(1)
   }
 
+  const summaryCards = [
+    {
+      label: 'All Leads',
+      count: counts.All,
+      status: 'all',
+      icon: Users,
+      cardBg: 'bg-status-all-card border-border',
+      iconBg: 'bg-status-all-bg text-status-all',
+    },
+    {
+      label: 'Pending',
+      count: counts.Pending,
+      status: 'Pending',
+      icon: Hourglass,
+      cardBg: 'bg-status-pending-card border-border',
+      iconBg: 'bg-status-pending-bg text-status-pending',
+    },
+    {
+      label: 'Ongoing',
+      count: counts.Ongoing,
+      status: 'Ongoing',
+      icon: RefreshCw,
+      cardBg: 'bg-status-ongoing-card border-border',
+      iconBg: 'bg-status-ongoing-bg text-status-ongoing',
+    },
+    {
+      label: 'Approved',
+      count: counts.Approved,
+      status: 'Approved',
+      icon: CheckCircle2,
+      cardBg: 'bg-status-approved-card border-border',
+      iconBg: 'bg-status-approved-bg text-status-approved',
+    },
+    {
+      label: 'Completed',
+      count: counts.Completed,
+      status: 'Completed',
+      icon: Flag,
+      cardBg: 'bg-status-completed-card border-border',
+      iconBg: 'bg-status-completed-bg text-status-completed',
+    },
+    {
+      label: 'Cancel',
+      count: counts.Cancel,
+      status: 'Cancel',
+      icon: XCircle,
+      cardBg: 'bg-status-canceled-card border-border',
+      iconBg: 'bg-status-canceled-bg text-status-canceled',
+    },
+  ]
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="All Leads"
         subtitle="Manage, filter and take action on all your leads."
         actions={
           <>
-            <Link to="/add-leads?tab=bulk" className="btn btn-outline btn-sm">
+            <Link
+              to="/add-leads?tab=bulk"
+              className={cn(
+                buttonVariants({ variant: 'outline' }),
+                'gap-2 border-brand-border bg-card text-primary hover:bg-brand-soft',
+              )}
+            >
               <Upload className="size-4" />
               Upload Bulk Lead
             </Link>
-            <Link to="/add-leads" className="btn btn-primary btn-sm">
+            <Link
+              to="/add-leads"
+              className={cn(
+                buttonVariants(),
+                'bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95',
+              )}
+            >
               <Plus className="size-4" />
               Add Manual Lead
             </Link>
@@ -130,152 +227,200 @@ export function AllLeadsPage() {
         }
       />
 
-      {/* Status Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { label: 'All Leads', count: counts.All, status: 'all', text: 'text-primary' },
-          { label: 'Pending', count: counts.Pending, status: 'Pending', text: getStatusStyle('Pending').text },
-          { label: 'Ongoing', count: counts.Ongoing, status: 'Ongoing', text: getStatusStyle('Ongoing').text },
-          { label: 'Approved', count: counts.Approved, status: 'Approved', text: getStatusStyle('Approved').text },
-          { label: 'Completed', count: counts.Completed, status: 'Completed', text: getStatusStyle('Completed').text },
-          { label: 'Cancel', count: counts.Cancel, status: 'Cancel', text: getStatusStyle('Cancel').text },
-        ].map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            onClick={() => {
-              setStatusFilter(item.status)
-              setPage(1)
-            }}
-            className={`card border bg-base-200 text-left transition-all hover:border-primary ${
-              statusFilter === item.status
-                ? 'border-primary ring-2 ring-primary/30'
-                : 'border-base-300'
-            } min-w-0`}
-          >
-            <div className="card-body p-3">
-              <p className={`text-xs font-semibold truncate ${item.text}`}>
-                {item.label}
-              </p>
-              <p className="mt-1 text-xl font-bold">{item.count}</p>
-            </div>
-          </button>
-        ))}
+      {/* 6 Soft-Tinted Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {summaryCards.map((item) => {
+          const Icon = item.icon
+          const active = statusFilter === item.status
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => {
+                setStatusFilter(item.status)
+                setPage(1)
+              }}
+              className={cn(
+                'flex items-center gap-3 rounded-xl border p-3.5 text-left shadow-xs transition-all hover:shadow-sm',
+                item.cardBg,
+                active && 'ring-2 ring-primary/40',
+              )}
+            >
+              <div
+                className={cn(
+                  'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                  item.iconBg,
+                )}
+              >
+                <Icon className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-lg font-bold leading-tight text-foreground">
+                  {item.count}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {item.label}
+                </p>
+              </div>
+            </button>
+          )
+        })}
       </div>
 
       {/* Filters Bar */}
-      <div className="card border border-base-300 bg-base-200">
-        <div className="card-body flex flex-col sm:flex-row gap-3 p-4">
-          <div className="flex items-center gap-1.5 text-sm font-semibold">
+      <Card className="min-w-0 gap-0 py-0 shadow-xs">
+        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="flex h-9 items-center gap-1.5 px-1 text-sm font-bold text-foreground">
             <Filter className="size-4 text-primary" />
             <span>Filters</span>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2 w-full">
-            <input
+          <div className="w-full space-y-1 sm:w-44">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Source
+            </p>
+            <Select
+              value={sourceFilter}
+              onValueChange={(val) => {
+                setSourceFilter(val ?? 'all')
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-9! w-full bg-card">
+                <SelectValue placeholder="All Sources" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Sources</SelectItem>
+                {sources.map((s) => (
+                  <SelectItem key={String(s.id)} value={String(s.id)}>
+                    {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="w-full space-y-1 sm:w-40">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Status
+            </p>
+            <Select
+              value={statusFilter}
+              onValueChange={(val) => {
+                setStatusFilter(val ?? 'all')
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-9! w-full bg-card">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                {LEAD_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="w-full space-y-1 sm:w-64">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Search
+            </p>
+            <Input
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
               placeholder="Search name, phone, email or city..."
-              className="input input-bordered input-sm w-full sm:max-w-xs bg-base-100 min-w-0"
+              className="h-9 w-full bg-card"
             />
-
-            <select
-              value={sourceFilter}
-              onChange={(e) => {
-                setSourceFilter(e.target.value)
-                setPage(1)
-              }}
-              className="select select-bordered select-sm w-full sm:w-44 bg-base-100 min-w-0"
-            >
-              <option value="all">All Sources</option>
-              {sources.map((s) => (
-                <option key={String(s.id)} value={String(s.id)}>
-                  {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value)
-                setPage(1)
-              }}
-              className="select select-bordered select-sm w-full sm:w-40 bg-base-100 min-w-0"
-            >
-              <option value="all">All Statuses</option>
-              {LEAD_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={handleResetFilters}
-            className="btn btn-outline btn-sm mt-3 sm:mt-0 sm:ml-auto"
+            className="h-9 w-full gap-1.5 border-brand-border text-primary hover:bg-brand-soft sm:ml-auto sm:w-auto"
           >
             <RotateCcw className="size-3.5" />
             Clear
-          </button>
-        </div>
-      </div>
+          </Button>
+        </CardContent>
+      </Card>
 
-      {/* Leads Table */}
-      <div className="card min-w-0 overflow-hidden border border-base-300 bg-base-200 shadow-sm">
-        <div className="flex items-center justify-between border-b border-base-300 px-5 py-3.5">
-          <h2 className="text-base font-bold">
+      {/* Leads List Card */}
+      <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3.5">
+          <CardTitle className="text-base font-bold">
             Leads List ({totalLeads})
-          </h2>
-          {isFetching && !isLoading ? (
-            <span className="loading loading-spinner loading-xs text-primary" />
-          ) : null}
-        </div>
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            {isFetching && !isLoading ? (
+              <Loader2 className="size-4 animate-spin text-primary" />
+            ) : null}
+            <Link
+              to="/reports"
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'sm' }),
+                'gap-1.5 bg-card',
+              )}
+            >
+              <Download className="size-3.5" />
+              Export
+            </Link>
+          </div>
+        </CardHeader>
 
-        <div className="min-w-0">
+        <CardContent className="p-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-14">
-              <span className="loading loading-spinner loading-md text-primary" />
+              <Loader2 className="size-6 animate-spin text-primary" />
             </div>
-          ) : paginatedLeads.length === 0 ? (
-            <div className="py-12 text-center text-sm opacity-60">
+          ) : leads.length === 0 ? (
+            <div className="py-12 text-center text-sm text-muted-foreground">
               No leads found matching your filters.
             </div>
           ) : (
             <>
               {/* Mobile Card View */}
-              <div className="divide-y divide-base-300 md:hidden">
-                {paginatedLeads.map((lead, idx) => {
+              <div className="divide-y divide-border md:hidden">
+                {leads.map((lead, idx) => {
                   const slNo = (leadsData?.from ?? 1) + idx
                   const sourceLabel = resolveSourceName(lead, sources)
                   return (
                     <div key={String(lead.id)} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="badge badge-ghost badge-xs font-semibold">
-                              #{slNo}
-                            </span>
-                            <p className="truncate font-semibold text-base-content">
-                              {lead.full_name}
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Avatar className="size-8 shrink-0">
+                            <AvatarFallback
+                              className={cn(
+                                'text-xs font-semibold',
+                                getAvatarToneClass(lead.full_name),
+                              )}
+                            >
+                              {(lead.full_name || 'L').charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">
+                              {slNo}. {lead.full_name}
                             </p>
-                          </div>
-                          <div className="mt-1 space-y-0.5 text-xs opacity-80">
-                            <p className="flex items-center gap-1.5">
-                              <Phone className="size-3 shrink-0 opacity-60" />
-                              <span>{lead.phone_number || '—'}</span>
-                            </p>
-                            {lead.email ? (
-                              <p className="flex items-center gap-1.5 truncate">
-                                <Mail className="size-3 shrink-0 opacity-60" />
-                                <span className="truncate">{lead.email}</span>
+                            <div className="mt-0.5 space-y-0.5 text-xs text-muted-foreground">
+                              <p className="flex items-center gap-1.5">
+                                <Phone className="size-3 shrink-0" />
+                                <span>{lead.phone_number || '—'}</span>
                               </p>
-                            ) : null}
+                              {lead.email ? (
+                                <p className="flex items-center gap-1.5 truncate">
+                                  <Mail className="size-3 shrink-0" />
+                                  <span className="truncate">{lead.email}</span>
+                                </p>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
                         <LeadStatusSelect
@@ -286,29 +431,24 @@ export function AllLeadsPage() {
 
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         {lead.city ? (
-                          <span className="badge badge-info badge-sm whitespace-nowrap">
-                            {lead.city}
-                          </span>
-                        ) : null}
-                        {lead.platform ? (
-                          <span
-                            className={`badge badge-sm whitespace-nowrap ${getPlatformBadgeClass(lead.platform)}`}
+                          <Badge
+                            variant="secondary"
+                            className="bg-source-website-bg text-source-website"
                           >
-                            {lead.platform}
-                          </span>
+                            {lead.city}
+                          </Badge>
                         ) : null}
-                        <span className="badge badge-outline badge-sm whitespace-nowrap">
-                          {sourceLabel}
-                        </span>
+                        <PlatformBadge platform={lead.platform} />
+                        <Badge variant="outline">{sourceLabel}</Badge>
                         {lead.start_your_project ? (
-                          <span className="opacity-75">
+                          <span className="text-muted-foreground">
                             • {formatProjectTimeline(lead.start_your_project)}
                           </span>
                         ) : null}
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-xs opacity-60">
+                        <span className="text-xs text-muted-foreground">
                           {lead.lead_date || '—'}
                         </span>
                         <LeadActionsMenu
@@ -329,84 +469,99 @@ export function AllLeadsPage() {
 
               {/* Desktop Table View */}
               <div className="hidden overflow-x-auto md:block">
-                <table className="table table-zebra table-sm [&_td]:px-2.5 [&_th]:px-2.5">
-                  <thead>
-                    <tr>
-                      <th className="whitespace-nowrap">Sl. No</th>
-                      <th>Full Name</th>
-                      <th>Contact</th>
-                      <th>City</th>
-                      <th>Platform</th>
-                      <th>Timeline</th>
-                      <th>Source</th>
-                      <th className="whitespace-nowrap">Lead Date</th>
-                      <th>Status</th>
-                      <th className="text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedLeads.map((lead, idx) => {
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/70">
+                      <TableHead>Sl. No</TableHead>
+                      <TableHead>Full Name</TableHead>
+                      <TableHead>Phone Number</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>City</TableHead>
+                      <TableHead>Platform</TableHead>
+                      <TableHead>Start Your Project</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead>Lead Date</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {leads.map((lead, idx) => {
                       const slNo = (leadsData?.from ?? 1) + idx
                       return (
-                        <tr key={String(lead.id)}>
-                          <td className="font-medium whitespace-nowrap opacity-70">
+                        <TableRow key={String(lead.id)}>
+                          <TableCell className="font-medium text-muted-foreground">
                             {slNo}
-                          </td>
-                          <td className="font-medium whitespace-nowrap">
-                            {lead.full_name}
-                          </td>
-                          <td>
-                            <div className="space-y-0.5 text-xs">
-                              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                <Phone className="size-3 shrink-0 opacity-60" />
-                                <span>{lead.phone_number || '—'}</span>
-                              </div>
-                              {lead.email ? (
-                                <div className="flex items-center gap-1.5 opacity-70">
-                                  <Mail className="size-3 shrink-0" />
-                                  <span className="max-w-[160px] truncate">
-                                    {lead.email}
-                                  </span>
-                                </div>
-                              ) : null}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2.5">
+                              <Avatar className="size-8 shrink-0">
+                                <AvatarFallback
+                                  className={cn(
+                                    'text-xs font-semibold',
+                                    getAvatarToneClass(lead.full_name),
+                                  )}
+                                >
+                                  {(lead.full_name || 'L')
+                                    .charAt(0)
+                                    .toUpperCase()}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span className="font-medium whitespace-nowrap">
+                                {lead.full_name}
+                              </span>
                             </div>
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Phone className="size-3 text-muted-foreground" />
+                              {lead.phone_number || '—'}
+                            </span>
+                          </TableCell>
+                          <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
+                            {lead.email ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <Mail className="size-3 shrink-0" />
+                                <span className="truncate">{lead.email}</span>
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </TableCell>
+                          <TableCell>
                             {lead.city ? (
-                              <span className="badge badge-soft badge-info badge-sm max-w-[130px] truncate whitespace-nowrap">
-                                {lead.city}
-                              </span>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td>
-                            {lead.platform ? (
-                              <span
-                                className={`badge badge-sm whitespace-nowrap ${getPlatformBadgeClass(lead.platform)}`}
+                              <Badge
+                                variant="secondary"
+                                className="bg-source-website-bg text-source-website max-w-[130px] truncate whitespace-nowrap"
                               >
-                                {lead.platform}
-                              </span>
+                                {lead.city}
+                              </Badge>
                             ) : (
                               '—'
                             )}
-                          </td>
-                          <td className="text-xs whitespace-nowrap opacity-75">
+                          </TableCell>
+                          <TableCell>
+                            <PlatformBadge platform={lead.platform} />
+                          </TableCell>
+                          <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                             {formatProjectTimeline(lead.start_your_project)}
-                          </td>
-                          <td className="text-xs font-medium whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="text-xs font-medium whitespace-nowrap">
                             {resolveSourceName(lead, sources)}
-                          </td>
-                          <td className="text-xs whitespace-nowrap opacity-70">
-                            {lead.lead_date || '—'}
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Calendar className="size-3.5 text-muted-foreground" />
+                              {lead.lead_date || '—'}
+                            </span>
+                          </TableCell>
+                          <TableCell>
                             <LeadStatusSelect
                               leadId={lead.id}
                               status={lead.status}
                             />
-                          </td>
-                          <td className="text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <LeadActionsMenu
                               onView={() =>
                                 setDialogState({ id: lead.id, mode: 'view' })
@@ -419,48 +574,80 @@ export function AllLeadsPage() {
                               }
                               isDeleting={deleteMutation.isPending}
                             />
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       )
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </>
           )}
-        </div>
 
-        {/* Pagination */}
-        {totalLeads > 0 ? (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-base-300 px-4 py-3 text-xs sm:flex-row">
-            <span className="opacity-70">
-              Showing {leadsData?.from ?? 1} –{' '}
-              {leadsData?.to ?? paginatedLeads.length} of {totalLeads} leads
-            </span>
-            <div className="join">
-              <button
-                type="button"
-                className="join-item btn btn-sm btn-outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Previous
-              </button>
-              <span className="join-item btn btn-sm btn-ghost no-animation">
-                Page {page} of {lastPage}
+          {/* Pagination Footer */}
+          {totalLeads > 0 ? (
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row">
+              <span>
+                Showing {leadsData?.from ?? 1} –{' '}
+                {leadsData?.to ?? leads.length} of {totalLeads} leads
               </span>
-              <button
-                type="button"
-                className="join-item btn btn-sm btn-outline"
-                disabled={page >= lastPage}
-                onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
-              >
-                Next
-              </button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+                {Array.from({ length: lastPage }, (_, i) => i + 1)
+                  .filter(
+                    (p) =>
+                      p === 1 ||
+                      p === lastPage ||
+                      Math.abs(p - page) <= 1,
+                  )
+                  .map((p, i, arr) => {
+                    const prev = arr[i - 1]
+                    const showEllipsis = prev !== undefined && p - prev > 1
+                    return (
+                      <span key={p} className="inline-flex items-center gap-1">
+                        {showEllipsis ? (
+                          <span className="px-1.5 text-muted-foreground">
+                            ...
+                          </span>
+                        ) : null}
+                        <Button
+                          variant={p === page ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setPage(p)}
+                          className={cn(
+                            'size-8 px-0 text-xs',
+                            p === page && 'bg-brand-gradient text-white',
+                          )}
+                        >
+                          {p}
+                        </Button>
+                      </span>
+                    )
+                  })}
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  disabled={page >= lastPage}
+                  onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
       <LeadDetailDialog
         leadId={dialogState.id}

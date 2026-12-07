@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
+  Loader2,
   Mail,
   MailCheck,
   Send,
@@ -8,6 +9,8 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -80,15 +83,15 @@ export function ForgotPasswordPage() {
         }
       >
         <div className="space-y-5">
-          <div className="flex items-start gap-3 rounded-2xl border border-success/20 bg-success/10 p-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
+          <div className="flex items-start gap-3 rounded-2xl border border-border bg-status-approved-card p-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-status-approved-bg text-status-approved">
               <MailCheck className="size-5" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-base-content">
+              <p className="text-sm font-semibold text-foreground">
                 Password sent successfully
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-base-content/60">
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 It may take a couple of minutes to arrive. Check your spam or
                 promotions folder if you don&apos;t see it.
               </p>
@@ -97,19 +100,23 @@ export function ForgotPasswordPage() {
 
           <Link
             to="/login"
-            className="btn w-full border-0 bg-base-content text-base-100 shadow-[0_12px_30px_-14px_rgba(12,10,9,0.4)] hover:bg-base-content/85"
+            className={cn(
+              buttonVariants(),
+              'bg-brand-gradient h-11 w-full gap-2 rounded-xl text-white shadow-sm hover:opacity-95',
+            )}
           >
             <ArrowLeft className="size-4" />
             Back to Sign In
           </Link>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => setSentEmail(null)}
-            className="btn btn-ghost w-full"
+            className="h-10 w-full rounded-xl"
           >
             Use a different account
-          </button>
+          </Button>
         </div>
       </AuthShell>
     )
@@ -147,14 +154,14 @@ export function ForgotPasswordPage() {
           spellCheck={false}
         />
 
-        <button
+        <Button
           type="submit"
           disabled={forgotMutation.isPending}
-          className="btn mt-2 w-full border-0 bg-base-content text-base-100 shadow-[0_12px_30px_-14px_rgba(12,10,9,0.4)] hover:bg-base-content/85"
+          className="bg-brand-gradient mt-2 h-11 w-full gap-2 rounded-xl text-white shadow-sm hover:opacity-95"
         >
           {forgotMutation.isPending ? (
             <>
-              <span className="loading loading-spinner loading-sm" />
+              <Loader2 className="size-4 animate-spin" />
               Sending...
             </>
           ) : (
@@ -163,7 +170,7 @@ export function ForgotPasswordPage() {
               Send Password
             </>
           )}
-        </button>
+        </Button>
 
         <div className="pt-1 text-center">
           <Link

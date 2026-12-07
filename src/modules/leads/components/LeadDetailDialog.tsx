@@ -1,7 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Mail, MapPin, Phone } from 'lucide-react'
+import { Loader2, Mail, MapPin, Phone } from 'lucide-react'
 import { toast } from 'sonner'
-import { getStatusStyle } from '@/lib/status-config'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { LEAD_STATUSES, type LeadStatus } from '@/types/lead'
 import {
   useActiveSourcesQuery,
@@ -9,6 +26,7 @@ import {
   useUpdateLeadMutation,
 } from '../hooks/useLeads'
 import { resolveSourceName } from '../lib/lead-summary'
+import { StatusBadge } from './LeadBadges'
 
 interface LeadDetailDialogProps {
   leadId: string | number | null
@@ -60,62 +78,56 @@ export function LeadDetailDialog({
   }
 
   return (
-    <dialog className={`modal ${leadId ? 'modal-open' : ''}`}>
-      <div className="modal-box max-w-lg border border-base-300 bg-base-200">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-lg font-bold text-base-content">
-              {lead?.full_name || 'Lead Details'}
-            </h3>
-            <p className="text-xs opacity-60">
-              Lead #{leadId} • {lead?.lead_date || '—'}
-            </p>
-          </div>
-          {lead?.status ? (
-            <span className={`badge ${getStatusStyle(lead.status).badge}`}>
-              {lead.status}
-            </span>
-          ) : null}
-        </div>
+    <Dialog open={Boolean(leadId)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center justify-between pr-6">
+            <span>{lead?.full_name || 'Lead Details'}</span>
+            {lead?.status ? <StatusBadge status={lead.status} /> : null}
+          </DialogTitle>
+          <DialogDescription>
+            Lead #{leadId} • {lead?.lead_date || '—'}
+          </DialogDescription>
+        </DialogHeader>
 
         {isLoading ? (
           <div className="flex items-center justify-center py-10">
-            <span className="loading loading-spinner loading-md text-primary" />
+            <Loader2 className="size-6 animate-spin text-primary" />
           </div>
         ) : lead ? (
-          <form onSubmit={handleSave} className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 gap-3 rounded-box bg-base-100 p-4 text-sm sm:grid-cols-2">
+          <form onSubmit={handleSave} className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 rounded-lg bg-muted p-3.5 text-sm sm:grid-cols-2">
               <div className="flex items-center gap-2">
-                <Phone className="size-4 opacity-60" />
+                <Phone className="size-4 text-muted-foreground" />
                 <span>{lead.phone_number || '—'}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Mail className="size-4 opacity-60" />
+                <Mail className="size-4 text-muted-foreground" />
                 <span className="truncate">{lead.email || '—'}</span>
               </div>
               <div className="flex items-center gap-2">
-                <MapPin className="size-4 opacity-60" />
+                <MapPin className="size-4 text-muted-foreground" />
                 <span>{lead.city || '—'}</span>
               </div>
               <div>
-                <span className="opacity-60">Platform: </span>
+                <span className="text-muted-foreground">Platform: </span>
                 <span className="font-medium">{lead.platform || '—'}</span>
               </div>
               <div>
-                <span className="opacity-60">Source: </span>
+                <span className="text-muted-foreground">Source: </span>
                 <span className="font-medium">
                   {resolveSourceName(lead, sources)}
                 </span>
               </div>
               <div>
-                <span className="opacity-60">Start Project: </span>
+                <span className="text-muted-foreground">Start Project: </span>
                 <span className="font-medium">
                   {lead.start_your_project || '—'}
                 </span>
               </div>
               {lead.address ? (
                 <div className="sm:col-span-2">
-                  <span className="opacity-60">Address: </span>
+                  <span className="text-muted-foreground">Address: </span>
                   <span>{lead.address}</span>
                 </div>
               ) : null}
@@ -123,51 +135,51 @@ export function LeadDetailDialog({
 
             {isEditing ? (
               <div className="space-y-3">
-                <label className="form-control w-full">
-                  <div className="label">
-                    <span className="label-text">Status</span>
-                  </div>
-                  <select
+                <div className="space-y-1.5">
+                  <Label>Status</Label>
+                  <Select
                     value={status}
-                    onChange={(e) => setStatus(e.target.value as LeadStatus)}
-                    className="select select-bordered w-full bg-base-100"
+                    onValueChange={(val) => setStatus(val as LeadStatus)}
                   >
-                    {LEAD_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LEAD_STATUSES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-                <label className="form-control w-full">
-                  <div className="label">
-                    <span className="label-text">Remarks</span>
-                  </div>
-                  <textarea
+                <div className="space-y-1.5">
+                  <Label htmlFor="lead-remarks">Remarks</Label>
+                  <Textarea
+                    id="lead-remarks"
                     rows={3}
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
                     placeholder="Add remarks or follow-up notes..."
-                    className="textarea textarea-bordered w-full bg-base-100"
                   />
-                </label>
+                </div>
               </div>
             ) : (
-              <div className="rounded-box border border-base-300 bg-base-100 p-3 text-sm">
-                <p className="text-xs font-medium opacity-60">Remarks</p>
-                <p className="mt-1">
-                  {lead.remarks || 'No remarks added yet.'}
+              <div className="space-y-1 rounded-lg border border-border p-3 text-sm">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Remarks
                 </p>
+                <p>{lead.remarks || 'No remarks added yet.'}</p>
               </div>
             )}
 
-            <div className="modal-action">
+            <DialogFooter>
               {isEditing ? (
                 <>
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-ghost"
+                    variant="outline"
                     onClick={() => {
                       if (initialMode === 'edit') {
                         onClose()
@@ -177,51 +189,44 @@ export function LeadDetailDialog({
                     }}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
                     disabled={updateMutation.isPending}
-                    className="btn btn-primary"
+                    className="bg-brand-gradient text-white hover:opacity-95"
                   >
                     {updateMutation.isPending ? (
                       <>
-                        <span className="loading loading-spinner loading-sm" />
+                        <Loader2 className="mr-2 size-4 animate-spin" />
                         Saving...
                       </>
                     ) : (
                       'Save Changes'
                     )}
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={onClose}
-                  >
+                  <Button type="button" variant="outline" onClick={onClose}>
                     Close
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => setIsEditing(true)}
-                    className="btn btn-primary"
+                    className="bg-brand-gradient text-white hover:opacity-95"
                   >
                     Edit Status / Remarks
-                  </button>
+                  </Button>
                 </>
               )}
-            </div>
+            </DialogFooter>
           </form>
         ) : (
-          <p className="py-6 text-center text-sm opacity-60">Lead not found.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Lead not found.
+          </p>
         )}
-      </div>
-      <form method="dialog" className="modal-backdrop">
-        <button type="button" onClick={onClose}>
-          close
-        </button>
-      </form>
-    </dialog>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -1,12 +1,37 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Download, FileBarChart2, Search } from 'lucide-react'
+import {
+  Calendar,
+  Download,
+  FileBarChart2,
+  Loader2,
+  Search,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
-  formatProjectTimeline,
-  getPlatformBadgeClass,
-  getStatusStyle,
-} from '@/lib/status-config'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatProjectTimeline } from '@/lib/status-config'
+import {
+  PlatformBadge,
+  StatusBadge,
+} from '@/modules/leads/components/LeadBadges'
 import {
   useActiveSourcesQuery,
   useLeadReportMutation,
@@ -36,7 +61,7 @@ function downloadCsv(
   toDate: string,
 ) {
   const headers = [
-    'ID',
+    'Sl. No',
     'Full Name',
     'Phone Number',
     'Email',
@@ -54,9 +79,9 @@ function downloadCsv(
   }
   const lines = [
     headers.map(escape).join(','),
-    ...rows.map((r) =>
+    ...rows.map((r, idx) =>
       [
-        r.id,
+        idx + 1,
         r.full_name,
         r.phone_number,
         r.email ?? '',
@@ -85,7 +110,7 @@ function downloadCsv(
 export function ReportsPage() {
   const [fromDate, setFromDate] = useState(getDefaultFromDate)
   const [toDate, setToDate] = useState(getTodayIso)
-  const [status, setStatus] = useState<LeadStatus | ''>('')
+  const [status, setStatus] = useState<LeadStatus | 'all'>('all')
   const [reportRows, setReportRows] = useState<LeadRecord[]>([])
 
   const { data: sources = [] } = useActiveSourcesQuery()
@@ -94,7 +119,7 @@ export function ReportsPage() {
   const runReport = async (
     from: string,
     to: string,
-    selectedStatus: LeadStatus | '',
+    selectedStatus: LeadStatus | 'all',
   ) => {
     if (!from || !to) {
       toast.error('From Date and To Date are required.')
@@ -108,7 +133,7 @@ export function ReportsPage() {
       const rows = await reportMutation.mutateAsync({
         from_date: from,
         to_date: to,
-        status: selectedStatus,
+        status: selectedStatus === 'all' ? '' : selectedStatus,
       })
       setReportRows(rows)
     } catch {
@@ -127,178 +152,184 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Reports"
         subtitle="Filter and export lead reports by date range and status."
         actions={
-          <button
+          <Button
             type="button"
+            variant="outline"
             disabled={reportRows.length === 0}
             onClick={() => downloadCsv(reportRows, sources, fromDate, toDate)}
-            className="btn btn-outline btn-sm"
+            className="gap-2 bg-card"
           >
             <Download className="size-4" />
             Export CSV
-          </button>
+          </Button>
         }
       />
 
       {/* Report Filter Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="card min-w-0 border border-base-300 bg-base-200 shadow-sm"
-      >
-        <div className="card-body grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">
-                From Date <span className="text-error">*</span>
-              </span>
-            </div>
-            <input
-              type="date"
-              required
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="input input-bordered input-sm w-full bg-base-100"
-            />
-          </label>
-
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">
-                To Date <span className="text-error">*</span>
-              </span>
-            </div>
-            <input
-              type="date"
-              required
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="input input-bordered input-sm w-full bg-base-100"
-            />
-          </label>
-
-          <label className="form-control w-full">
-            <div className="label">
-              <span className="label-text font-medium">Status</span>
-            </div>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as LeadStatus | '')}
-              className="select select-bordered select-sm w-full bg-base-100"
-            >
-              <option value="">All Statuses</option>
-              {LEAD_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="submit"
-            disabled={reportMutation.isPending}
-            className="btn btn-primary btn-sm w-full"
+      <Card className="min-w-0 gap-0 py-0 shadow-xs">
+        <CardContent className="p-4">
+          <form
+            onSubmit={handleSubmit}
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
           >
-            {reportMutation.isPending ? (
-              <>
-                <span className="loading loading-spinner loading-xs" />
-                Generating...
-              </>
-            ) : (
-              <>
-                <Search className="size-4" />
-                Generate Report
-              </>
-            )}
-          </button>
-        </div>
-      </form>
+            <div className="space-y-1.5">
+              <Label htmlFor="report-from">
+                From Date <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="report-from"
+                type="date"
+                required
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="bg-muted"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="report-to">
+                To Date <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="report-to"
+                type="date"
+                required
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="bg-muted"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Status</Label>
+              <Select
+                value={status}
+                onValueChange={(val) =>
+                  setStatus((val as LeadStatus | 'all') ?? 'all')
+                }
+              >
+                <SelectTrigger className="w-full bg-muted">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  {LEAD_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={reportMutation.isPending}
+              className="bg-brand-gradient w-full gap-2 text-white shadow-sm hover:opacity-95"
+            >
+              {reportMutation.isPending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Search className="size-4" />
+                  Generate Report
+                </>
+              )}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {/* Report Results Table */}
-      <div className="card min-w-0 overflow-hidden border border-base-300 bg-base-200 shadow-sm">
-        <div className="flex items-center justify-between border-b border-base-300 px-5 py-3.5">
-          <div className="flex items-center gap-2">
+      <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3.5">
+          <CardTitle className="flex items-center gap-2 text-base font-bold">
             <FileBarChart2 className="size-4 text-primary" />
-            <h2 className="text-base font-bold">
-              Report Results ({reportRows.length})
-            </h2>
-          </div>
-          <span className="text-xs opacity-60">
+            Report Results ({reportRows.length})
+          </CardTitle>
+          <span className="text-xs text-muted-foreground">
             {fromDate} to {toDate}
           </span>
-        </div>
+        </CardHeader>
 
-        <div className="overflow-x-auto">
+        <CardContent className="p-0">
           {reportMutation.isPending ? (
             <div className="flex items-center justify-center py-12">
-              <span className="loading loading-spinner loading-md text-primary" />
+              <Loader2 className="size-6 animate-spin text-primary" />
             </div>
           ) : reportRows.length === 0 ? (
-            <div className="py-12 text-center text-sm opacity-60">
+            <div className="py-12 text-center text-sm text-muted-foreground">
               No leads found for the selected date range and status.
             </div>
           ) : (
-            <table className="table table-zebra table-sm">
-              <thead>
-                <tr>
-                  <th>Sl. No</th>
-                  <th>Full Name</th>
-                  <th>Phone</th>
-                  <th>Email</th>
-                  <th>City</th>
-                  <th>Platform</th>
-                  <th>Source</th>
-                  <th>Start Project</th>
-                  <th>Lead Date</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reportRows.map((lead, idx) => (
-                  <tr key={String(lead.id)}>
-                    <td className="font-medium opacity-70">{idx + 1}</td>
-                    <td className="font-medium">{lead.full_name}</td>
-                    <td className="text-xs">{lead.phone_number || '—'}</td>
-                    <td className="text-xs opacity-80">{lead.email || '—'}</td>
-                    <td className="text-xs">{lead.city || '—'}</td>
-                    <td>
-                      {lead.platform ? (
-                        <span
-                          className={`badge badge-sm ${getPlatformBadgeClass(lead.platform)}`}
-                        >
-                          {lead.platform}
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/70">
+                    <TableHead>Sl. No</TableHead>
+                    <TableHead>Full Name</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>City</TableHead>
+                    <TableHead>Platform</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Start Project</TableHead>
+                    <TableHead>Lead Date</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {reportRows.map((lead, idx) => (
+                    <TableRow key={String(lead.id)}>
+                      <TableCell className="font-medium text-muted-foreground">
+                        {idx + 1}
+                      </TableCell>
+                      <TableCell className="font-medium whitespace-nowrap">
+                        {lead.full_name}
+                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {lead.phone_number || '—'}
+                      </TableCell>
+                      <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
+                        {lead.email || '—'}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {lead.city || '—'}
+                      </TableCell>
+                      <TableCell>
+                        <PlatformBadge platform={lead.platform} />
+                      </TableCell>
+                      <TableCell className="text-xs font-medium">
+                        {resolveSourceName(lead, sources)}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {formatProjectTimeline(lead.start_your_project)}
+                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="size-3.5 text-muted-foreground" />
+                          {lead.lead_date || '—'}
                         </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="text-xs">
-                      {resolveSourceName(lead, sources)}
-                    </td>
-                    <td className="text-xs opacity-75">
-                      {formatProjectTimeline(lead.start_your_project)}
-                    </td>
-                    <td className="text-xs opacity-70">
-                      {lead.lead_date || '—'}
-                    </td>
-                    <td>
-                      <span
-                        className={`badge badge-sm ${getStatusStyle(lead.status).badge}`}
-                      >
-                        {lead.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={lead.status} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
