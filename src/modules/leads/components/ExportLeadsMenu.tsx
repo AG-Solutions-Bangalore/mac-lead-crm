@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -70,43 +71,47 @@ export function ExportLeadsMenu({
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="flex items-center justify-between text-xs">
-          <span>Export Format</span>
-          {countHint ? (
-            <span className="font-normal text-muted-foreground">{countHint}</span>
-          ) : null}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex items-center justify-between text-xs">
+            <span>Export Format</span>
+            {countHint ? (
+              <span className="font-normal text-muted-foreground">
+                {countHint}
+              </span>
+            ) : null}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
 
-        <DropdownMenuItem
-          onClick={() => void handleRun('excel', onExportExcel)}
-          className="cursor-pointer py-2"
-        >
-          <ExcelIcon className="mr-2.5 size-5" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-foreground">
-              Export Excel (.xlsx)
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Colorful 3-sheet formatted workbook
-            </p>
-          </div>
-        </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => void handleRun('excel', onExportExcel)}
+            className="cursor-pointer py-2"
+          >
+            <ExcelIcon className="mr-2.5 size-5" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">
+                Export Excel (.xlsx)
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Colorful 3-sheet formatted workbook
+              </p>
+            </div>
+          </DropdownMenuItem>
 
-        <DropdownMenuItem
-          onClick={() => void handleRun('csv', onExportCsv)}
-          className="cursor-pointer py-2"
-        >
-          <FileText className="mr-2.5 size-5 shrink-0 text-primary" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-foreground">
-              Export CSV (.csv)
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Structured table + summary footer
-            </p>
-          </div>
-        </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => void handleRun('csv', onExportCsv)}
+            className="cursor-pointer py-2"
+          >
+            <FileText className="mr-2.5 size-5 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">
+                Export CSV (.csv)
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Clean aligned RFC-4180 table (PapaParse)
+              </p>
+            </div>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
