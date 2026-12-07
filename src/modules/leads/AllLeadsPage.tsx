@@ -105,10 +105,12 @@ export function AllLeadsPage() {
   const [draftSearch, setDraftSearch] = useState(initialQuery)
   const [draftSource, setDraftSource] = useState('all')
   const [draftStatus, setDraftStatus] = useState('all')
+  const [draftYear, setDraftYear] = useState('all')
 
   const [appliedSearch, setAppliedSearch] = useState(initialQuery)
   const [appliedSource, setAppliedSource] = useState('all')
   const [appliedStatus, setAppliedStatus] = useState('all')
+  const [appliedYear, setAppliedYear] = useState('all')
 
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([])
   const [visibleCols, setVisibleCols] = useState<Record<OptionalColumn, boolean>>({
@@ -151,13 +153,35 @@ export function AllLeadsPage() {
 
   const { data: sources = [] } = useActiveSourcesQuery()
   const { data: dashboard } = useDashboardQuery()
+  const yearOptions = useMemo(() => {
+    const raw = (dashboard?.graph1 ?? [])
+      .map((item) => String(item.year ?? '').trim())
+      .filter(Boolean)
+    return Array.from(new Set(raw))
+  }, [dashboard?.graph1])
+
+  const yearItems = useMemo(
+    () => ({
+      all: 'All Years',
+      ...Object.fromEntries(yearOptions.map((y) => [y, y])),
+    }),
+    [yearOptions],
+  )
+
+  const yearSearchTerm =
+    appliedYear !== 'all' ? appliedYear.slice(0, 4) : ''
+  const effectiveSearch =
+    appliedSearch.trim() ||
+    yearSearchTerm ||
+    resolveSourceSearchQuery(appliedSource, appliedSearch, sources)
+
   const {
     data: leadsData,
     isLoading,
     isFetching,
   } = useLeadsQuery({
     page,
-    search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
+    search: effectiveSearch,
     source_id: appliedSource,
     status: appliedStatus,
   })
@@ -229,6 +253,7 @@ export function AllLeadsPage() {
     setAppliedSearch(nextSearch)
     setAppliedSource(draftSource)
     setAppliedStatus(draftStatus)
+    setAppliedYear(draftYear)
     setSelectedIds([])
     setPage(1)
     if (nextSearch) {
@@ -242,9 +267,11 @@ export function AllLeadsPage() {
     setDraftSearch('')
     setDraftSource('all')
     setDraftStatus('all')
+    setDraftYear('all')
     setAppliedSearch('')
     setAppliedSource('all')
     setAppliedStatus('all')
+    setAppliedYear('all')
     setSelectedIds([])
     setPage(1)
     if (searchParams.toString()) {
@@ -458,6 +485,35 @@ export function AllLeadsPage() {
                   {LEAD_STATUSES.map((s) => (
                     <SelectItem key={s} value={s}>
                       {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="w-full space-y-1 sm:w-32">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Year
+              </p>
+              <Select
+                items={yearItems}
+                value={draftYear}
+                onValueChange={(val) => {
+                  const next = val ?? 'all'
+                  setDraftYear(next)
+                  setAppliedYear(next)
+                  setSelectedIds([])
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="h-9! w-full bg-card">
+                  <SelectValue placeholder="All Years" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Years</SelectItem>
+                  {yearOptions.map((year) => (
+                    <SelectItem key={year} value={year}>
+                      {year}
                     </SelectItem>
                   ))}
                 </SelectContent>
