@@ -58,7 +58,7 @@ import {
   getAvatarToneClass,
 } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
-import { LEAD_STATUSES, type ActiveSource, type LeadRecord } from '@/types/lead'
+import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
 import { PlatformBadge } from './components/LeadBadges'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
@@ -69,6 +69,7 @@ import {
   useDeleteLeadMutation,
   useLeadsQuery,
 } from './hooks/useLeads'
+import { exportLeadsCsv } from './lib/lead-export'
 import { resolveSourceName } from './lib/lead-summary'
 
 const EMPTY_LEADS: LeadRecord[] = []
@@ -89,50 +90,6 @@ const COLUMN_OPTIONS: Array<{ key: OptionalColumn; label: string }> = [
   { key: 'source', label: 'Source' },
   { key: 'leadDate', label: 'Lead Date' },
 ]
-
-function exportLeadsCsv(rows: LeadRecord[], sources: ActiveSource[]) {
-  if (rows.length === 0) return
-  const headers = [
-    'Sl. No',
-    'Full Name',
-    'Phone Number',
-    'Email',
-    'City',
-    'Platform',
-    'Start Your Project',
-    'Source',
-    'Lead Date',
-    'Status',
-  ]
-  const escape = (val: unknown) =>
-    `"${String(val ?? '').replace(/"/g, '""')}"`
-  const lines = [
-    headers.map(escape).join(','),
-    ...rows.map((lead, idx) =>
-      [
-        idx + 1,
-        lead.full_name,
-        lead.phone_number,
-        lead.email ?? '',
-        lead.city ?? '',
-        lead.platform ?? '',
-        formatProjectTimeline(lead.start_your_project),
-        resolveSourceName(lead, sources),
-        lead.lead_date ?? '',
-        lead.status,
-      ]
-        .map(escape)
-        .join(','),
-    ),
-  ]
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `leads-page-${new Date().toISOString().slice(0, 10)}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
-}
 
 export function AllLeadsPage() {
   const [searchParams] = useSearchParams()
@@ -510,7 +467,11 @@ export function AllLeadsPage() {
                   selectedIds.length > 0
                     ? leads.filter((l) => selectedIds.includes(l.id))
                     : leads
-                exportLeadsCsv(targetRows, sources)
+                exportLeadsCsv({
+                  rows: targetRows,
+                  sources,
+                  filename: `leads-page-${new Date().toISOString().slice(0, 10)}.csv`,
+                })
               }}
               className="h-8 gap-1.5 bg-card"
             >

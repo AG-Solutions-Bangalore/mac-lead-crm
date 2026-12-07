@@ -1,13 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Calendar,
+  CheckCircle2,
   Download,
   FileBarChart2,
+  FileSpreadsheet,
+  Flag,
+  Hourglass,
   Loader2,
+  Mail,
+  Phone,
+  RefreshCw,
   Search,
+  Users,
+  XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { ExcelIcon } from '@/components/shared/ExcelIcon'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -27,7 +38,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatProjectTimeline } from '@/lib/status-config'
+import {
+  formatProjectTimeline,
+  getAvatarToneClass,
+} from '@/lib/status-config'
+import { cn } from '@/lib/utils'
 import {
   PlatformBadge,
   StatusBadge,
@@ -36,13 +51,16 @@ import {
   useActiveSourcesQuery,
   useLeadReportMutation,
 } from '@/modules/leads/hooks/useLeads'
-import { resolveSourceName } from '@/modules/leads/lib/lead-summary'
 import {
-  LEAD_STATUSES,
-  type ActiveSource,
-  type LeadRecord,
-  type LeadStatus,
-} from '@/types/lead'
+  exportLeadsCsv,
+  exportLeadsExcel,
+  formatExportDate,
+} from '@/modules/leads/lib/lead-export'
+import {
+  resolveSourceName,
+  summarizeLeadStatuses,
+} from '@/modules/leads/lib/lead-summary'
+import { LEAD_STATUSES, type LeadRecord, type LeadStatus } from '@/types/lead'
 
 function getDefaultFromDate(): string {
   const d = new Date()
@@ -54,64 +72,12 @@ function getTodayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-function downloadCsv(
-  rows: LeadRecord[],
-  sources: ActiveSource[],
-  fromDate: string,
-  toDate: string,
-) {
-  const headers = [
-    'Sl. No',
-    'Full Name',
-    'Phone Number',
-    'Email',
-    'City',
-    'Platform',
-    'Source',
-    'Start Project',
-    'Lead Date',
-    'Status',
-    'Remarks',
-  ]
-  const escape = (val: unknown) => {
-    const str = String(val ?? '').replace(/"/g, '""')
-    return `"${str}"`
-  }
-  const lines = [
-    headers.map(escape).join(','),
-    ...rows.map((r, idx) =>
-      [
-        idx + 1,
-        r.full_name,
-        r.phone_number,
-        r.email ?? '',
-        r.city ?? '',
-        r.platform ?? '',
-        resolveSourceName(r, sources),
-        r.start_your_project ?? '',
-        r.lead_date,
-        r.status,
-        r.remarks ?? '',
-      ]
-        .map(escape)
-        .join(','),
-    ),
-  ]
-
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `lead-report-${fromDate}-to-${toDate}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
 export function ReportsPage() {
   const [fromDate, setFromDate] = useState(getDefaultFromDate)
   const [toDate, setToDate] = useState(getTodayIso)
   const [status, setStatus] = useState<LeadStatus | 'all'>('all')
   const [reportRows, setReportRows] = useState<LeadRecord[]>([])
+  const [isExportingExcel, setIsExportingExcel] = useState(false)
 
   const { data: sources = [] } = useActiveSourcesQuery()
   const reportMutation = useLeadReportMutation()
@@ -151,24 +117,172 @@ export function ReportsPage() {
     void runReport(fromDate, toDate, status)
   }
 
+  const handleExportCsv = () => {
+    if (reportRows.length === 0) return
+    exportLeadsCsv({
+      rows: reportRows,
+      sources,
+      filename: `lead-report-${fromDate}-to-${toDate}.csv`,
+    })
+    toast.success('CSV report downloaded.')
+  }
+
+  const handleExportExcel = async () => {
+    if (reportRows.length === 0 || isExportingExcel) return
+    setIsExportingExcel(true)
+    try {
+      await exportLeadsExcel({
+        rows: reportRows,
+        sources,
+        filename: `lead-report-${fromDate}-to-${toDate}.xlsx`,
+        title: 'Mac Lead CRM — Lead Report',
+        fromDate,
+        toDate,
+        statusFilter: status === 'all' ? 'All Statuses' : status,
+      })
+      toast.success('Formatted Excel report (.xlsx) downloaded.')
+    } catch {
+      toast.error('Failed to generate Excel workbook.')
+    } finally {
+      setIsExportingExcel(false)
+    }
+  }
+
+  const summary = summarizeLeadStatuses(reportRows)
+  const shareLabel = (count: number) =>
+    reportRows.length > 0
+      ? `${Math.round((count / reportRows.length) * 1000) / 10}%`
+      : '0%'
+
+  const kpiCards = [
+    {
+      label: 'Total Leads',
+      value: summary.All,
+      share: '100%',
+      icon: Users,
+      cardBg: 'bg-card border-border',
+      iconBg: 'bg-brand-soft text-primary',
+      valueColor: 'text-foreground',
+    },
+    {
+      label: 'Pending',
+      value: summary.Pending,
+      share: shareLabel(summary.Pending),
+      icon: Hourglass,
+      cardBg: 'bg-status-pending-card border-border',
+      iconBg: 'bg-status-pending-bg text-status-pending',
+      valueColor: 'text-status-pending',
+    },
+    {
+      label: 'Ongoing',
+      value: summary.Ongoing,
+      share: shareLabel(summary.Ongoing),
+      icon: RefreshCw,
+      cardBg: 'bg-status-ongoing-card border-border',
+      iconBg: 'bg-status-ongoing-bg text-status-ongoing',
+      valueColor: 'text-status-ongoing',
+    },
+    {
+      label: 'Approved',
+      value: summary.Approved,
+      share: shareLabel(summary.Approved),
+      icon: CheckCircle2,
+      cardBg: 'bg-status-approved-card border-border',
+      iconBg: 'bg-status-approved-bg text-status-approved',
+      valueColor: 'text-status-approved',
+    },
+    {
+      label: 'Completed',
+      value: summary.Completed,
+      share: shareLabel(summary.Completed),
+      icon: Flag,
+      cardBg: 'bg-status-completed-card border-border',
+      iconBg: 'bg-status-completed-bg text-status-completed',
+      valueColor: 'text-status-completed',
+    },
+    {
+      label: 'Cancel',
+      value: summary.Cancel,
+      share: shareLabel(summary.Cancel),
+      icon: XCircle,
+      cardBg: 'bg-status-canceled-card border-border',
+      iconBg: 'bg-status-canceled-bg text-status-canceled',
+      valueColor: 'text-status-canceled',
+    },
+  ]
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Reports"
-        subtitle="Filter and export lead reports by date range and status."
+        subtitle="Filter and export formatted Excel & CSV lead reports with status breakdown."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            disabled={reportRows.length === 0}
-            onClick={() => downloadCsv(reportRows, sources, fromDate, toDate)}
-            className="gap-2 bg-card"
-          >
-            <Download className="size-4" />
-            Export CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={reportRows.length === 0}
+              onClick={handleExportCsv}
+              className="gap-2 bg-card"
+            >
+              <Download className="size-4 text-primary" />
+              Export CSV
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={reportRows.length === 0 || isExportingExcel}
+              onClick={() => void handleExportExcel()}
+              className="gap-2 border-status-approved/30 bg-status-approved-bg/50 font-semibold text-status-approved hover:bg-status-approved-bg"
+            >
+              {isExportingExcel ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ExcelIcon className="size-4" />
+              )}
+              Export Excel
+            </Button>
+          </div>
         }
       />
+
+      {/* Colored Status Summary Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.icon
+          return (
+            <div
+              key={kpi.label}
+              className={cn(
+                'flex items-center gap-3 rounded-xl border px-3.5 py-3 shadow-2xs',
+                kpi.cardBg,
+              )}
+            >
+              <div
+                className={cn(
+                  'flex size-10 shrink-0 items-center justify-center rounded-xl',
+                  kpi.iconBg,
+                )}
+              >
+                <Icon className="size-4.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1.5">
+                  <p className={cn('text-lg font-bold tabular-nums', kpi.valueColor)}>
+                    {kpi.value.toLocaleString()}
+                  </p>
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {kpi.share}
+                  </span>
+                </div>
+                <p className="truncate text-[11px] font-medium text-muted-foreground">
+                  {kpi.label}
+                </p>
+              </div>
+            </div>
+          )
+        })}
+      </div>
 
       {/* Report Filter Form */}
       <Card className="min-w-0 gap-0 py-0 shadow-xs">
@@ -178,7 +292,7 @@ export function ReportsPage() {
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="report-from">
+              <Label htmlFor="report-from" className="text-xs font-semibold">
                 From Date <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -187,12 +301,12 @@ export function ReportsPage() {
                 required
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="bg-muted"
+                className="h-9 bg-card"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="report-to">
+              <Label htmlFor="report-to" className="text-xs font-semibold">
                 To Date <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -201,19 +315,19 @@ export function ReportsPage() {
                 required
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="bg-muted"
+                className="h-9 bg-card"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label>Status</Label>
+              <Label className="text-xs font-semibold">Status</Label>
               <Select
                 value={status}
                 onValueChange={(val) =>
                   setStatus((val as LeadStatus | 'all') ?? 'all')
                 }
               >
-                <SelectTrigger className="w-full bg-muted">
+                <SelectTrigger className="h-9! w-full bg-card">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -230,7 +344,7 @@ export function ReportsPage() {
             <Button
               type="submit"
               disabled={reportMutation.isPending}
-              className="bg-brand-gradient w-full gap-2 text-white shadow-sm hover:opacity-95"
+              className="bg-brand-gradient h-9 w-full gap-2 text-white shadow-sm hover:opacity-95"
             >
               {reportMutation.isPending ? (
                 <>
@@ -250,14 +364,22 @@ export function ReportsPage() {
 
       {/* Report Results Table */}
       <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3.5">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5">
           <CardTitle className="flex items-center gap-2 text-base font-bold">
             <FileBarChart2 className="size-4 text-primary" />
-            Report Results ({reportRows.length})
+            <span>Report Results ({reportRows.length})</span>
           </CardTitle>
-          <span className="text-xs text-muted-foreground">
-            {fromDate} to {toDate}
-          </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-medium text-primary">
+              <Calendar className="size-3.5" />
+              {formatExportDate(fromDate)} — {formatExportDate(toDate)}
+            </span>
+            {status !== 'all' ? <StatusBadge status={status} /> : null}
+            <span className="hidden items-center gap-1 text-muted-foreground sm:inline-flex">
+              <FileSpreadsheet className="size-3.5 text-status-approved" />
+              2 sheets in Excel export
+            </span>
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
@@ -274,7 +396,7 @@ export function ReportsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/70">
-                    <TableHead>Sl. No</TableHead>
+                    <TableHead className="w-12 text-center">#</TableHead>
                     <TableHead>Full Name</TableHead>
                     <TableHead>Phone</TableHead>
                     <TableHead>Email</TableHead>
@@ -288,35 +410,77 @@ export function ReportsPage() {
                 </TableHeader>
                 <TableBody>
                   {reportRows.map((lead, idx) => (
-                    <TableRow key={String(lead.id)}>
-                      <TableCell className="font-medium text-muted-foreground">
+                    <TableRow
+                      key={String(lead.id)}
+                      className={cn(idx % 2 === 1 && 'bg-muted/25')}
+                    >
+                      <TableCell className="text-center text-xs font-medium text-muted-foreground">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="font-medium whitespace-nowrap">
-                        {lead.full_name}
+                      <TableCell>
+                        <div className="flex items-center gap-2.5">
+                          <Avatar size="sm" className="size-7 shrink-0">
+                            <AvatarFallback
+                              className={cn(
+                                'text-[11px] font-bold',
+                                getAvatarToneClass(lead.full_name),
+                              )}
+                            >
+                              {(lead.full_name || 'L')
+                                .trim()
+                                .charAt(0)
+                                .toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">
+                              {lead.full_name || '—'}
+                            </p>
+                            {lead.remarks ? (
+                              <p
+                                title={lead.remarks}
+                                className="max-w-[180px] truncate text-[11px] text-muted-foreground"
+                              >
+                                {lead.remarks}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell className="text-xs whitespace-nowrap">
-                        {lead.phone_number || '—'}
+                        <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                          <Phone className="size-3 text-muted-foreground" />
+                          {lead.phone_number || '—'}
+                        </span>
                       </TableCell>
-                      <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
-                        {lead.email || '—'}
+                      <TableCell className="text-xs text-muted-foreground">
+                        <span className="inline-flex max-w-[175px] items-center gap-1.5 truncate">
+                          <Mail className="size-3 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{lead.email || '—'}</span>
+                        </span>
                       </TableCell>
-                      <TableCell className="text-xs">
-                        {lead.city || '—'}
+                      <TableCell>
+                        {lead.city ? (
+                          <span className="inline-block rounded-md bg-status-ongoing-bg px-2 py-0.5 text-[11px] font-medium text-status-ongoing">
+                            {lead.city}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <PlatformBadge platform={lead.platform} />
                       </TableCell>
-                      <TableCell className="text-xs font-medium">
+                      <TableCell className="text-xs font-medium text-foreground/90">
                         {resolveSourceName(lead, sources)}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                         {formatProjectTimeline(lead.start_your_project)}
                       </TableCell>
                       <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5">
                           <Calendar className="size-3.5 text-muted-foreground" />
-                          {lead.lead_date || '—'}
+                          {formatExportDate(lead.lead_date)}
                         </span>
                       </TableCell>
                       <TableCell>

@@ -1,18 +1,38 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import {
+  Calendar,
+  Check,
   CheckCircle2,
+  ChevronRight,
+  ClipboardList,
   Download,
+  Eye,
   FileSpreadsheet,
+  FileText,
+  FolderOpen,
+  History,
   Info,
+  Layers,
+  List,
   Loader2,
+  Mail,
+  MapPin,
+  Monitor,
+  Pencil,
+  Phone,
+  Rocket,
   Save,
   Trash2,
+  Upload,
   UploadCloud,
+  User,
   Users,
   X,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ExcelIcon } from '@/components/shared/ExcelIcon'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -26,12 +46,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { CUSTOM_EXCEL_FORMAT_URL } from '@/config/base-url'
 import { getAvatarToneClass } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/modules/leads/components/LeadBadges'
+import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
 import {
   useActiveSourcesQuery,
   useCreateLeadMutation,
@@ -47,6 +76,29 @@ const START_PROJECT_OPTIONS = [
   { value: 'within_3_months', label: 'Within 3 Months' },
   { value: 'within_6_months', label: 'Within 6 Months' },
 ]
+
+const BULK_HISTORY_KEY = 'mac_lead_bulk_uploads'
+
+interface BulkUploadHistoryItem {
+  id: string
+  fileName: string
+  uploadedOn: string
+  importType: 'Custom Import' | 'Auto Lead'
+  sourceName: string
+  status: 'Completed' | 'Failed'
+  message?: string
+}
+
+function readBulkHistory(): BulkUploadHistoryItem[] {
+  try {
+    const raw = localStorage.getItem(BULK_HISTORY_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10)
@@ -79,8 +131,29 @@ export function AddLeadsPage() {
   const [importType, setImportType] = useState<'custom' | 'auto'>('custom')
   const [bulkSourceId, setBulkSourceId] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [bulkHistory, setBulkHistory] =
+    useState<BulkUploadHistoryItem[]>(readBulkHistory)
+
+  const [editLeadId, setEditLeadId] = useState<string | number | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string | number
+    name: string
+  } | null>(null)
 
   const recentLeads = leads.slice(0, 5)
+
+  const saveHistoryItem = (item: BulkUploadHistoryItem) => {
+    setBulkHistory((prev) => {
+      const next = [item, ...prev].slice(0, 10)
+      try {
+        localStorage.setItem(BULK_HISTORY_KEY, JSON.stringify(next))
+      } catch {
+        // ignore storage errors
+      }
+      return next
+    })
+  }
 
   const resetManualForm = () => {
     setSourceId('')
@@ -122,9 +195,23 @@ export function AddLeadsPage() {
     }
   }
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null
+  const acceptPickedFile = (file: File | null) => {
+    if (!file) return
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('File exceeds the 10 MB size limit.')
+      return
+    }
     setSelectedFile(file)
+  }
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    acceptPickedFile(e.target.files?.[0] ?? null)
+  }
+
+  const handleDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+    acceptPickedFile(e.dataTransfer.files?.[0] ?? null)
   }
 
   const isUploading =
@@ -141,31 +228,69 @@ export function AddLeadsPage() {
       return
     }
 
+    const matchedSource = sources.find(
+      (s) => String(s.id) === String(bulkSourceId),
+    )
+    const sourceLabel =
+      matchedSource?.source_name ??
+      matchedSource?.name ??
+      matchedSource?.title ??
+      String(bulkSourceId)
+    const typeLabel =
+      importType === 'custom' ? 'Custom Import' : 'Auto Lead'
+    const timestamp = new Date().toLocaleString()
+
     try {
-      if (importType === 'custom') {
-        await importCustomMutation.mutateAsync({
-          sourceId: bulkSourceId,
-          file: selectedFile,
-        })
-      } else {
-        await importAutoMutation.mutateAsync({
-          sourceId: bulkSourceId,
-          file: selectedFile,
-        })
-      }
-      toast.success(
-        `${importType === 'custom' ? 'Custom' : 'Auto'} Excel leads imported successfully!`,
-      )
+      const res =
+        importType === 'custom'
+          ? await importCustomMutation.mutateAsync({
+              sourceId: bulkSourceId,
+              file: selectedFile,
+            })
+          : await importAutoMutation.mutateAsync({
+              sourceId: bulkSourceId,
+              file: selectedFile,
+            })
+
+      saveHistoryItem({
+        id: `${Date.now()}`,
+        fileName: selectedFile.name,
+        uploadedOn: timestamp,
+        importType: typeLabel,
+        sourceName: sourceLabel,
+        status: 'Completed',
+        message: res?.message,
+      })
+      toast.success(`${typeLabel} leads imported successfully!`)
       setSelectedFile(null)
     } catch {
+      saveHistoryItem({
+        id: `${Date.now()}`,
+        fileName: selectedFile.name,
+        uploadedOn: timestamp,
+        importType: typeLabel,
+        sourceName: sourceLabel,
+        status: 'Failed',
+      })
       toast.error(
         'Bulk import failed. Please verify the file format and try again.',
       )
     }
   }
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id)
+      toast.success('Lead deleted.')
+      setDeleteTarget(null)
+    } catch {
+      toast.error('Failed to delete lead.')
+    }
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title={
           activeTab === 'bulk'
@@ -192,32 +317,41 @@ export function AddLeadsPage() {
 
         {/* Manual Entry */}
         <TabsContent value="manual" className="mt-4">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="min-w-0 lg:col-span-2">
-              <CardHeader className="flex flex-row items-center gap-3 pb-3">
+          <div className="grid gap-5 lg:grid-cols-12">
+            {/* Left: Lead Details Form */}
+            <Card className="min-w-0 gap-0 py-0 shadow-xs lg:col-span-7">
+              <CardHeader className="flex flex-row items-center gap-3 px-5 pt-5 pb-3">
                 <div className="bg-brand-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs">
                   <Users className="size-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Lead Details</CardTitle>
+                  <CardTitle className="text-base font-bold">
+                    Lead Details
+                  </CardTitle>
                   <p className="text-xs text-muted-foreground">
                     Enter the lead information to create a new record.
                   </p>
                 </div>
               </CardHeader>
-              <CardContent>
+
+              <CardContent className="px-5 pb-5">
                 <form onSubmit={handleManualSubmit} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>
-                        source_id <span className="text-destructive">*</span>
+                      <Label className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <Layers className="size-3.5 text-primary" />
+                        <span>source_id</span>
+                        <span className="text-destructive">*</span>
                       </Label>
                       <Select
                         value={sourceId}
                         onValueChange={(val) => setSourceId(val ?? '')}
                       >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select Source" />
+                        <SelectTrigger className="h-10! w-full bg-card">
+                          <span className="inline-flex items-center gap-2">
+                            <Layers className="size-4 shrink-0 text-primary" />
+                            <SelectValue placeholder="Select Source" />
+                          </span>
                         </SelectTrigger>
                         <SelectContent>
                           {sources.map((s) => (
@@ -233,95 +367,163 @@ export function AddLeadsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="lead_date">
-                        lead_date <span className="text-destructive">*</span>
+                      <Label
+                        htmlFor="lead_date"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                      >
+                        <span>lead_date</span>
+                        <span className="text-destructive">*</span>
                       </Label>
-                      <Input
-                        id="lead_date"
-                        type="date"
-                        value={leadDate}
-                        onChange={(e) => setLeadDate(e.target.value)}
-                      />
+                      <div className="relative">
+                        <Calendar className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="lead_date"
+                          type="date"
+                          value={leadDate}
+                          onChange={(e) => setLeadDate(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="full_name">
-                        full_name <span className="text-destructive">*</span>
+                      <Label
+                        htmlFor="full_name"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                      >
+                        <User className="size-3.5 text-primary" />
+                        <span>full_name</span>
+                        <span className="text-destructive">*</span>
                       </Label>
-                      <Input
-                        id="full_name"
-                        placeholder="Enter full name"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                      />
+                      <div className="relative">
+                        <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="full_name"
+                          placeholder="Enter full name"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="email">email</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="Enter email address"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="phone_number">
-                        phone_number <span className="text-destructive">*</span>
+                      <Label
+                        htmlFor="email"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                      >
+                        <span>email</span>
                       </Label>
-                      <Input
-                        id="phone_number"
-                        placeholder="Enter phone number"
-                        value={phoneNumber}
-                        onChange={(e) => setPhoneNumber(e.target.value)}
-                      />
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="email"
+                          type="email"
+                          placeholder="Enter email address"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="city">city</Label>
-                      <Input
-                        id="city"
-                        placeholder="Enter city"
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                      />
+                      <Label
+                        htmlFor="phone_number"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                      >
+                        <Phone className="size-3.5 text-primary" />
+                        <span>phone_number</span>
+                        <span className="text-destructive">*</span>
+                      </Label>
+                      <div className="relative">
+                        <Phone className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="phone_number"
+                          placeholder="Enter phone number"
+                          value={phoneNumber}
+                          onChange={(e) => setPhoneNumber(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="city"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                      >
+                        <span>city</span>
+                      </Label>
+                      <div className="relative">
+                        <MapPin className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="city"
+                          placeholder="Enter city"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="address">address</Label>
-                    <Textarea
-                      id="address"
-                      rows={2}
-                      placeholder="Enter complete address"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                    />
+                    <Label
+                      htmlFor="address"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                    >
+                      <MapPin className="size-3.5 text-primary" />
+                      <span>address</span>
+                    </Label>
+                    <div className="relative">
+                      <MapPin className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
+                      <Textarea
+                        id="address"
+                        rows={2}
+                        placeholder="Enter complete address"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        className="min-h-[68px] bg-card pl-9"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="platform">platform</Label>
-                      <Input
-                        id="platform"
-                        placeholder="Enter platform (e.g., Website, Google, etc.)"
-                        value={platform}
-                        onChange={(e) => setPlatform(e.target.value)}
-                      />
+                      <Label
+                        htmlFor="platform"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                      >
+                        <Monitor className="size-3.5 text-primary" />
+                        <span>platform</span>
+                      </Label>
+                      <div className="relative">
+                        <Monitor className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="platform"
+                          placeholder="Enter platform (e.g., Website, Google, etc.)"
+                          value={platform}
+                          onChange={(e) => setPlatform(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label>start_your_project</Label>
+                      <Label className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <Rocket className="size-3.5 text-primary" />
+                        <span>start_your_project</span>
+                      </Label>
                       <Select
                         value={startYourProject}
-                        onValueChange={(val) =>
-                          setStartYourProject(val ?? '')
-                        }
+                        onValueChange={(val) => setStartYourProject(val ?? '')}
                       >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select Start Your Project" />
+                        <SelectTrigger className="h-10! w-full bg-card">
+                          <span className="inline-flex items-center gap-2">
+                            <Rocket className="size-4 shrink-0 text-primary" />
+                            <SelectValue placeholder="Select Start Your Project" />
+                          </span>
                         </SelectTrigger>
                         <SelectContent>
                           {START_PROJECT_OPTIONS.map((opt) => (
@@ -335,22 +537,32 @@ export function AddLeadsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="remarks">remarks</Label>
-                    <Textarea
-                      id="remarks"
-                      rows={2}
-                      placeholder="Enter remarks (optional)"
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                    />
+                    <Label
+                      htmlFor="remarks"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                    >
+                      <FileText className="size-3.5 text-primary" />
+                      <span>remarks</span>
+                    </Label>
+                    <div className="relative">
+                      <FileText className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
+                      <Textarea
+                        id="remarks"
+                        rows={2}
+                        placeholder="Enter remarks (optional)"
+                        value={remarks}
+                        onChange={(e) => setRemarks(e.target.value)}
+                        className="min-h-[68px] bg-card pl-9"
+                      />
+                    </div>
                   </div>
 
-                  <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+                  <div className="flex flex-col gap-3 pt-1 sm:flex-row">
                     <Button
                       type="button"
                       variant="outline"
                       onClick={resetManualForm}
-                      className="gap-2 sm:w-36"
+                      className="h-10 gap-2 border-brand-border text-primary hover:bg-brand-soft sm:w-40"
                     >
                       <X className="size-4" />
                       Clear
@@ -358,7 +570,7 @@ export function AddLeadsPage() {
                     <Button
                       type="submit"
                       disabled={createLeadMutation.isPending}
-                      className="bg-brand-gradient flex-1 gap-2 text-white shadow-sm hover:opacity-95"
+                      className="bg-brand-gradient h-10 flex-1 gap-2 text-white shadow-sm hover:opacity-95"
                     >
                       {createLeadMutation.isPending ? (
                         <>
@@ -377,66 +589,89 @@ export function AddLeadsPage() {
               </CardContent>
             </Card>
 
-            {/* Recent Leads Sidebar */}
-            <Card className="min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-base">Recent Leads</CardTitle>
+            {/* Right: Recent Leads */}
+            <Card className="min-w-0 gap-0 py-0 shadow-xs lg:col-span-5">
+              <CardHeader className="flex flex-row items-center justify-between px-5 pt-5 pb-3">
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <List className="size-4 text-primary" />
+                  <span>Recent Leads</span>
+                </CardTitle>
                 <Link
                   to="/leads"
                   className={cn(
                     buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'border-brand-border text-xs text-primary hover:bg-brand-soft',
+                    'h-8 rounded-lg border-brand-border text-xs font-semibold text-primary hover:bg-brand-soft',
                   )}
                 >
                   View All →
                 </Link>
               </CardHeader>
-              <CardContent className="space-y-3">
+
+              <CardContent className="space-y-3 px-5 pb-5">
                 {recentLeads.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
+                  <p className="py-10 text-center text-sm text-muted-foreground">
                     No leads added yet.
                   </p>
                 ) : (
                   recentLeads.map((lead) => (
                     <div
                       key={String(lead.id)}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3"
+                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-xs"
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Avatar className="size-9 shrink-0">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="size-10 shrink-0">
                           <AvatarFallback
                             className={cn(
-                              'text-xs font-semibold',
+                              'text-sm font-bold',
                               getAvatarToneClass(lead.full_name),
                             )}
                           >
                             {(lead.full_name || 'L').charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="truncate text-sm font-semibold text-foreground">
                             {lead.full_name}
                           </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {lead.phone_number}
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Phone className="size-3 shrink-0" />
+                            <span className="truncate">
+                              {lead.phone_number}
+                            </span>
+                          </p>
+                          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <Calendar className="size-3 shrink-0" />
+                            <span>{lead.lead_date || '—'}</span>
                           </p>
                         </div>
                       </div>
+
                       <div className="flex shrink-0 items-center gap-1.5">
                         <StatusBadge status={lead.status} />
                         <Button
-                          variant="ghost"
+                          type="button"
+                          variant="outline"
                           size="icon"
-                          className="size-7 text-destructive hover:text-destructive"
-                          onClick={async () => {
-                            try {
-                              await deleteMutation.mutateAsync(lead.id)
-                              toast.success('Lead deleted.')
-                            } catch {
-                              toast.error('Failed to delete lead.')
-                            }
-                          }}
+                          onClick={() => setEditLeadId(lead.id)}
+                          className="size-8 rounded-lg border-border bg-muted/60 text-foreground hover:border-brand-border hover:bg-brand-soft hover:text-primary"
+                          aria-label="Edit lead"
+                          title="Edit lead"
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() =>
+                            setDeleteTarget({
+                              id: lead.id,
+                              name: lead.full_name,
+                            })
+                          }
+                          className="size-8 rounded-lg border-transparent bg-status-canceled-bg text-status-canceled hover:opacity-90"
                           aria-label="Delete lead"
+                          title="Delete lead"
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
@@ -450,35 +685,47 @@ export function AddLeadsPage() {
         </TabsContent>
 
         {/* Bulk Upload (Excel) */}
-        <TabsContent value="bulk" className="mt-4">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="min-w-0 lg:col-span-2">
-              <CardHeader>
-                {/* 3-Step Visual Stepper */}
-                <div className="grid grid-cols-3 gap-2 pb-2 text-center">
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="bg-brand-gradient flex size-10 items-center justify-center rounded-full text-white shadow-xs">
-                      <Download className="size-4" />
+        <TabsContent value="bulk" className="mt-4 space-y-5">
+          <div className="grid gap-5 lg:grid-cols-12">
+            {/* Left: 3-step Stepper & Drag-Drop Upload */}
+            <Card className="min-w-0 gap-0 py-0 shadow-xs lg:col-span-7">
+              <CardHeader className="px-5 pt-5 pb-3">
+                <div className="flex items-center justify-between gap-2 text-center">
+                  <div className="flex flex-1 flex-col items-center gap-1.5">
+                    <div className="bg-brand-gradient flex size-11 items-center justify-center rounded-full text-white shadow-xs">
+                      <Upload className="size-5" />
                     </div>
-                    <p className="text-xs font-semibold">1. Download Template</p>
+                    <p className="text-xs font-bold text-foreground">
+                      1. Download Template
+                    </p>
                     <p className="hidden text-[11px] text-muted-foreground sm:block">
                       Get the Excel format
                     </p>
                   </div>
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-primary">
-                      <FileSpreadsheet className="size-4" />
+
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+
+                  <div className="flex flex-1 flex-col items-center gap-1.5">
+                    <div className="flex size-11 items-center justify-center rounded-full bg-brand-soft text-primary">
+                      <FileSpreadsheet className="size-5" />
                     </div>
-                    <p className="text-xs font-semibold">2. Add Lead Details</p>
+                    <p className="text-xs font-bold text-foreground">
+                      2. Add Lead Details
+                    </p>
                     <p className="hidden text-[11px] text-muted-foreground sm:block">
                       Fill the data in the template
                     </p>
                   </div>
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-primary">
-                      <CheckCircle2 className="size-4" />
+
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+
+                  <div className="flex flex-1 flex-col items-center gap-1.5">
+                    <div className="flex size-11 items-center justify-center rounded-full bg-brand-soft text-primary">
+                      <CheckCircle2 className="size-5" />
                     </div>
-                    <p className="text-xs font-semibold">3. Upload File</p>
+                    <p className="text-xs font-bold text-foreground">
+                      3. Upload File
+                    </p>
                     <p className="hidden text-[11px] text-muted-foreground sm:block">
                       Upload &amp; import leads
                     </p>
@@ -486,14 +733,15 @@ export function AddLeadsPage() {
                 </div>
               </CardHeader>
 
-              <CardContent>
-                <form onSubmit={handleBulkUpload} className="space-y-5">
+              <CardContent className="px-5 pb-5">
+                <form onSubmit={handleBulkUpload} className="space-y-4">
+                  {/* Import Type + Source */}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <button
                       type="button"
                       onClick={() => setImportType('custom')}
                       className={cn(
-                        'rounded-xl border p-4 text-left transition-all',
+                        'rounded-xl border p-3.5 text-left transition-all',
                         importType === 'custom'
                           ? 'border-primary bg-brand-soft ring-2 ring-primary/20'
                           : 'border-border bg-card hover:bg-muted/60',
@@ -502,8 +750,8 @@ export function AddLeadsPage() {
                       <p className="text-sm font-semibold text-foreground">
                         Custom Import
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Upload using the standard Mac Lead Excel template.
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Standard Mac Lead Excel template.
                       </p>
                     </button>
 
@@ -511,7 +759,7 @@ export function AddLeadsPage() {
                       type="button"
                       onClick={() => setImportType('auto')}
                       className={cn(
-                        'rounded-xl border p-4 text-left transition-all',
+                        'rounded-xl border p-3.5 text-left transition-all',
                         importType === 'auto'
                           ? 'border-primary bg-brand-soft ring-2 ring-primary/20'
                           : 'border-border bg-card hover:bg-muted/60',
@@ -520,22 +768,27 @@ export function AddLeadsPage() {
                       <p className="text-sm font-semibold text-foreground">
                         Auto Lead
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Automatically map columns from your lead export sheet.
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Auto-map columns from your export sheet.
                       </p>
                     </button>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label>
-                      Lead Source <span className="text-destructive">*</span>
+                    <Label className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                      <Layers className="size-3.5 text-primary" />
+                      <span>Lead Source</span>
+                      <span className="text-destructive">*</span>
                     </Label>
                     <Select
                       value={bulkSourceId}
                       onValueChange={(val) => setBulkSourceId(val ?? '')}
                     >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select Source" />
+                      <SelectTrigger className="h-10! w-full bg-card">
+                        <span className="inline-flex items-center gap-2">
+                          <Layers className="size-4 shrink-0 text-primary" />
+                          <SelectValue placeholder="Select Source" />
+                        </span>
                       </SelectTrigger>
                       <SelectContent>
                         {sources.map((s) => (
@@ -550,22 +803,39 @@ export function AddLeadsPage() {
                     </Select>
                   </div>
 
+                  {/* Drag & Drop Dropzone */}
                   <label
                     htmlFor="excel-file-input"
-                    className="flex w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand-border bg-brand-soft/40 px-4 py-10 text-center transition-colors hover:bg-brand-soft/70 sm:px-6"
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setIsDragging(true)
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    className={cn(
+                      'flex w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-9 text-center transition-colors sm:px-6',
+                      isDragging
+                        ? 'border-primary bg-brand-soft'
+                        : 'border-brand-border bg-brand-soft/35 hover:bg-brand-soft/60',
+                    )}
                   >
-                    <UploadCloud className="size-10 shrink-0 text-primary" />
-                    <p className="mt-3 max-w-full break-all text-sm font-semibold text-foreground">
+                    <UploadCloud className="size-11 shrink-0 text-primary" />
+                    <p className="mt-3 max-w-full break-all text-base font-bold text-foreground">
                       {selectedFile
                         ? selectedFile.name
                         : 'Drag & Drop Your File Here'}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Supported formats: .xlsx, .xls, .csv
+                      or click to browse from your computer
                     </p>
-                    <span className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand-border bg-card px-4 py-1.5 text-xs font-semibold text-primary shadow-2xs">
+                    <span className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border bg-card px-5 py-2 text-xs font-semibold text-primary shadow-2xs">
+                      <FolderOpen className="size-4" />
                       Choose File
                     </span>
+                    <p className="mt-3 text-[11px] text-muted-foreground">
+                      Supported formats: .xlsx, .xls, .csv &nbsp;|&nbsp; Max
+                      file size: 10 MB
+                    </p>
                     <input
                       id="excel-file-input"
                       type="file"
@@ -599,62 +869,69 @@ export function AddLeadsPage() {
               </CardContent>
             </Card>
 
-            {/* Right Column: Format Download & Guidelines */}
-            <div className="min-w-0 space-y-4">
+            {/* Right Column: Download Lead Template + Guidelines */}
+            <div className="min-w-0 space-y-4 lg:col-span-5">
               {importType === 'custom' ? (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base">
-                      Download Lead Template
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground">
-                      Use our standard Excel template to add leads in bulk.
-                    </p>
-                  </CardHeader>
-                  <CardContent>
+                <Card className="gap-0 py-0 shadow-xs">
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3">
+                      <ExcelIcon className="size-10" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-foreground">
+                          Download Lead Template
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Use our standard Excel template to add leads in bulk.
+                        </p>
+                      </div>
+                    </div>
                     <a
                       href={CUSTOM_EXCEL_FORMAT_URL}
                       target="_blank"
                       rel="noreferrer"
                       download
                       className={cn(
-                        buttonVariants(),
-                        'bg-brand-gradient w-full gap-2 text-white hover:opacity-95',
+                        buttonVariants({ size: 'sm' }),
+                        'bg-brand-gradient h-9 shrink-0 gap-1.5 text-white shadow-xs hover:opacity-95',
                       )}
                     >
-                      <Download className="size-4" />
-                      Download Template (.xls)
+                      <Download className="size-3.5" />
+                      Download Template
                     </a>
                   </CardContent>
                 </Card>
               ) : null}
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">
-                    Template Guidelines
+              <Card className="gap-0 py-0 shadow-xs">
+                <CardHeader className="px-5 pt-5 pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base font-bold">
+                    <ClipboardList className="size-4 text-primary" />
+                    <span>Template Guidelines</span>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3 text-xs text-muted-foreground">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-approved" />
-                    <span>Use the provided template only (XLSX/XLS/CSV).</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-approved" />
-                    <span>
-                      Mandatory fields: Full Name and Phone Number.
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-approved" />
-                    <span>Select an active Lead Source before uploading.</span>
-                  </div>
-                  <div className="flex items-start gap-2 rounded-lg bg-brand-soft p-3 text-foreground">
-                    <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+                <CardContent className="space-y-3 px-5 pb-5 text-xs text-muted-foreground">
+                  {[
+                    'Use the provided template only (XLSX/XLS/CSV).',
+                    'Mandatory fields: Full Name, Phone Number.',
+                    'Recommended fields: Email, City, Platform, Start Your Project.',
+                    'Do not change column names or order.',
+                    'Remove sample data before uploading.',
+                  ].map((line) => (
+                    <div key={line} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-status-approved" />
+                      <span className="text-foreground/90">{line}</span>
+                    </div>
+                  ))}
+
+                  <div className="mt-2 flex items-start gap-3 rounded-xl bg-brand-soft p-3.5">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-brand-border bg-card text-primary">
+                      <Info className="size-4" />
+                    </div>
                     <div>
-                      <p className="font-semibold">Need help?</p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs font-bold text-foreground">
+                        Need help?
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
                         Download the template and check the sample data for the
                         correct format.
                       </p>
@@ -664,8 +941,108 @@ export function AddLeadsPage() {
               </Card>
             </div>
           </div>
+
+          {/* Bottom: Recent Bulk Uploads (Real Upload History Only) */}
+          <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border px-5 py-3.5">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <History className="size-4 text-primary" />
+                <span>Recent Bulk Uploads</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {bulkHistory.length === 0 ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  No bulk uploads yet in this browser. Upload an Excel or CSV
+                  file above to track your imports.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/70">
+                        <TableHead>#</TableHead>
+                        <TableHead>File Name</TableHead>
+                        <TableHead>Import Type</TableHead>
+                        <TableHead>Source</TableHead>
+                        <TableHead>Uploaded On</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {bulkHistory.map((item, idx) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="font-medium text-muted-foreground">
+                            {idx + 1}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2 font-medium">
+                              <ExcelIcon className="size-5" />
+                              <span className="max-w-[220px] truncate">
+                                {item.fileName}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {item.importType}
+                          </TableCell>
+                          <TableCell className="text-xs font-medium">
+                            {item.sourceName}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {item.uploadedOn}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge
+                              status={
+                                item.status === 'Completed'
+                                  ? 'Completed'
+                                  : 'Cancel'
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Link
+                              to="/leads"
+                              className={cn(
+                                buttonVariants({
+                                  variant: 'outline',
+                                  size: 'sm',
+                                }),
+                                'h-7 gap-1.5 border-brand-border text-xs text-primary hover:bg-brand-soft',
+                              )}
+                            >
+                              <Eye className="size-3.5" />
+                              View Leads
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
+
+      <LeadDetailDialog
+        leadId={editLeadId}
+        initialMode="edit"
+        onClose={() => setEditLeadId(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Lead"
+        description={`Are you sure you want to delete "${deleteTarget?.name ?? 'this lead'}"? This action cannot be undone.`}
+        confirmLabel="Delete Lead"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }
