@@ -17,13 +17,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { DashboardGraphRow, LeadRecord } from '@/types/lead'
 
-interface StatusCounts {
-  All: number
-  Pending: number
-  Ongoing: number
-  Approved: number
-  Completed: number
-  Cancel: number
+export interface StatusCountItem {
+  id: string
+  name: string
+  value: number
+  color: string
 }
 
 const TOOLTIP_STYLE = {
@@ -34,16 +32,20 @@ const TOOLTIP_STYLE = {
   fontSize: '12px',
 }
 
-export function LeadsStatusDonutCard({ counts }: { counts: StatusCounts }) {
-  const segments = [
-    { name: 'Approved', value: counts.Approved, color: '#16A34A' },
-    { name: 'Completed', value: counts.Completed, color: '#7C3AED' },
-    { name: 'Ongoing', value: counts.Ongoing, color: '#2563EB' },
-    { name: 'Pending', value: counts.Pending, color: '#F59E0B' },
-    { name: 'Cancel', value: counts.Cancel, color: '#EF4444' },
-  ]
+export function LeadsStatusDonutCard({
+  total,
+  statusCounts,
+}: {
+  total: number
+  statusCounts: StatusCountItem[]
+}) {
+  const segments = statusCounts.map(({ name, value, color }) => ({
+    name,
+    value,
+    color,
+  }))
 
-  const total = Math.max(
+  const aggregateTotal = Math.max(
     1,
     segments.reduce((acc, s) => acc + s.value, 0),
   )
@@ -85,7 +87,7 @@ export function LeadsStatusDonutCard({ counts }: { counts: StatusCounts }) {
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-xl font-bold text-foreground">
-              {counts.All}
+              {total}
             </span>
             <span className="text-[11px] text-muted-foreground">
               Total Leads
@@ -95,7 +97,7 @@ export function LeadsStatusDonutCard({ counts }: { counts: StatusCounts }) {
 
         <div className="w-full flex-1 space-y-2 text-xs">
           {segments.map((seg) => {
-            const pct = ((seg.value / total) * 100).toFixed(1)
+            const pct = ((seg.value / aggregateTotal) * 100).toFixed(1)
             return (
               <div
                 key={seg.name}
@@ -146,11 +148,9 @@ export function LeadPerformanceAreaCard({
     if (graphRows.length > 0) {
       return graphRows.map((r) => ({
         label: r.year,
-        leads:
-          Number(r.pending_count) +
-          Number(r.ongoing_count) +
-          Number(r.approved_count) +
-          Number(r.completed_count),
+        leads: Object.entries(r)
+          .filter(([key]) => key.endsWith('_count'))
+          .reduce((sum, [, value]) => sum + Number(value), 0),
       }))
     }
     return []
@@ -231,36 +231,26 @@ export function LeadPerformanceAreaCard({
 }
 
 export function LeadConversionFunnelCard({
-  counts,
+  total,
+  statusCounts,
 }: {
-  counts: StatusCounts
+  total: number
+  statusCounts: StatusCountItem[]
 }) {
-  const total = Math.max(1, counts.All)
+  const denominator = Math.max(1, total)
   const stages = [
     {
       name: 'Total Leads',
-      value: counts.All,
-      display: counts.All,
+      value: total,
+      display: total,
       color: '#6D28D9',
     },
-    {
-      name: 'Ongoing',
-      value: Math.max(counts.Ongoing, Math.round(total * 0.72)),
-      display: counts.Ongoing,
-      color: '#2563EB',
-    },
-    {
-      name: 'Approved',
-      value: Math.max(counts.Approved, Math.round(total * 0.48)),
-      display: counts.Approved,
-      color: '#10B981',
-    },
-    {
-      name: 'Completed',
-      value: Math.max(counts.Completed, Math.round(total * 0.3)),
-      display: counts.Completed,
-      color: '#65A30D',
-    },
+    ...statusCounts.map((status) => ({
+      name: status.name,
+      value: status.value,
+      display: status.value,
+      color: status.color,
+    })),
   ]
 
   return (
@@ -300,7 +290,7 @@ export function LeadConversionFunnelCard({
 
         <div className="w-full flex-1 space-y-2.5 text-xs">
           {stages.map((stage) => {
-            const pct = ((stage.display / total) * 100).toFixed(1)
+            const pct = ((stage.display / denominator) * 100).toFixed(1)
             return (
               <div
                 key={stage.name}

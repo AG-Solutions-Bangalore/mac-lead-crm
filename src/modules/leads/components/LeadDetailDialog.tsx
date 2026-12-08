@@ -19,13 +19,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { LEAD_STATUSES, type LeadStatus } from '@/types/lead'
 import {
   useActiveSourcesQuery,
+  useActiveStatusesQuery,
+  useActiveSubStatusesQuery,
   useLeadDetailQuery,
   useUpdateLeadMutation,
 } from '../hooks/useLeads'
-import { resolveSourceName } from '../lib/lead-summary'
+import { getFollowUpSummary, resolveSourceName } from '../lib/lead-summary'
 import { StatusBadge } from './LeadBadges'
 
 interface LeadDetailDialogProps {
@@ -43,11 +44,15 @@ export function LeadDetailDialog({
 }: LeadDetailDialogProps) {
   const { data: lead, isLoading } = useLeadDetailQuery(leadId)
   const { data: sources = [] } = useActiveSourcesQuery()
+  const { data: statuses = [] } = useActiveStatusesQuery()
   const updateMutation = useUpdateLeadMutation()
 
   const [isEditing, setIsEditing] = useState(initialMode === 'edit')
-  const [status, setStatus] = useState<LeadStatus>('Pending')
+  const [statusId, setStatusId] = useState('')
+  const [statusSubId, setStatusSubId] = useState('0')
   const [remarks, setRemarks] = useState('')
+  const [followup, setFollowup] = useState<unknown>([])
+  const { data: subStatuses = [] } = useActiveSubStatusesQuery(statusId || null)
 
   useEffect(() => {
     setIsEditing(initialMode === 'edit')
@@ -55,13 +60,15 @@ export function LeadDetailDialog({
 
   useEffect(() => {
     if (lead) {
-      const normalized = LEAD_STATUSES.includes(lead.status as LeadStatus)
-        ? (lead.status as LeadStatus)
-        : 'Pending'
-      setStatus(normalized)
+      const fallbackStatus = statuses.find(
+        (statusOption) => statusOption.status_name === lead.status_name,
+      )
+      setStatusId(String(lead.status_id ?? fallbackStatus?.id ?? ''))
+      setStatusSubId(String(lead.status_sub_id ?? 0))
       setRemarks(lead.remarks ?? '')
+      setFollowup(lead.followup ?? [])
     }
-  }, [lead])
+  }, [lead, statuses])
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
@@ -70,7 +77,12 @@ export function LeadDetailDialog({
     try {
       await updateMutation.mutateAsync({
         id: leadId,
-        payload: { status, remarks },
+        payload: {
+          status_id: statusId,
+          status_sub_id: statusSubId || 0,
+          followup,
+          remarks,
+        },
       })
       toast.success('Lead updated successfully.')
       onClose()
@@ -85,7 +97,12 @@ export function LeadDetailDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between pr-6">
             <span>{lead?.full_name || 'Lead Details'}</span>
-            {lead?.status ? <StatusBadge status={lead.status} /> : null}
+            {lead?.status ? (
+              <StatusBadge
+                status={lead.status_name ?? lead.status}
+                subStatus={lead.status_sub_name}
+              />
+            ) : null}
           </DialogTitle>
           <DialogDescription>
             Lead #{leadId} • {lead?.lead_date || '—'}
@@ -127,6 +144,10 @@ export function LeadDetailDialog({
                   {lead.start_your_project || '—'}
                 </span>
               </div>
+              <div>
+                <span className="text-muted-foreground">Sub-status: </span>
+                <span className="font-medium">{lead.status_sub_name || '—'}</span>
+              </div>
               {lead.address ? (
                 <div className="sm:col-span-2">
                   <span className="text-muted-foreground">Address: </span>
@@ -140,16 +161,43 @@ export function LeadDetailDialog({
                 <div className="space-y-1.5">
                   <Label>Status</Label>
                   <Select
-                    value={status}
-                    onValueChange={(val) => setStatus(val as LeadStatus)}
+                    value={statusId}
+                    onValueChange={(val) => {
+                      setStatusId(val ?? '')
+                      setStatusSubId('0')
+                    }}
                   >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
-                      {LEAD_STATUSES.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s}
+                      {statuses.map((statusOption) => (
+                        <SelectItem
+                          key={String(statusOption.id)}
+                          value={String(statusOption.id)}
+                        >
+                          {statusOption.status_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Sub-status</Label>
+                  <Select
+                    value={statusSubId}
+                    onValueChange={(val) => setStatusSubId(val ?? '0')}
+                    disabled={subStatuses.length === 0}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="No sub-status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">No sub-status</SelectItem>
+                      {subStatuses.map((subStatus) => (
+                        <SelectItem key={String(subStatus.id)} value={String(subStatus.id)}>
+                          {subStatus.status_sub_name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -168,11 +216,23 @@ export function LeadDetailDialog({
                 </div>
               </div>
             ) : (
-              <div className="space-y-1 rounded-lg border border-border p-3 text-sm">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Remarks
-                </p>
-                <p>{lead.remarks || 'No remarks added yet.'}</p>
+              <div className="space-y-3 rounded-lg border border-border p-3 text-sm">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Remarks</p>
+                  <p>{lead.remarks || 'No remarks added yet.'}</p>
+                </div>
+                <div className="space-y-1 border-t border-border pt-3">
+                  <p className="text-xs font-medium text-muted-foreground">Follow-up history</p>
+                  {getFollowUpSummary(lead.followup).length > 0 ? (
+                    <ul className="list-disc space-y-1 pl-4">
+                      {getFollowUpSummary(lead.followup).map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No follow-ups recorded yet.</p>
+                  )}
+                </div>
               </div>
             )}
 

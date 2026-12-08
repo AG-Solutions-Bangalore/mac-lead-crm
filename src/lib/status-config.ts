@@ -47,7 +47,26 @@ export const LEAD_STATUS_STYLES: Record<
 }
 
 export function getStatusStyle(status?: string) {
-  return LEAD_STATUS_STYLES[status ?? 'Pending'] ?? LEAD_STATUS_STYLES.Pending
+  const label = status ?? 'Pending'
+  if (LEAD_STATUS_STYLES[label]) return LEAD_STATUS_STYLES[label]
+
+  const normalized = label.toLowerCase()
+  if (normalized.includes('convert') || normalized.includes('approv')) {
+    return LEAD_STATUS_STYLES.Approved
+  }
+  if (normalized.includes('complete') || normalized.includes('close')) {
+    return LEAD_STATUS_STYLES.Completed
+  }
+  if (normalized.includes('cancel') || normalized.includes('reject')) {
+    return LEAD_STATUS_STYLES.Cancel
+  }
+  if (normalized.includes('ongo') || normalized.includes('progress')) {
+    return LEAD_STATUS_STYLES.Ongoing
+  }
+
+  const fallbackKeys = ['Pending', 'Ongoing', 'Approved', 'Completed', 'Cancel']
+  const index = [...label].reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  return LEAD_STATUS_STYLES[fallbackKeys[index % fallbackKeys.length]]
 }
 
 export function getPlatformBadgeClass(platform?: string): string {

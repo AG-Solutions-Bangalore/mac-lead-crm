@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Calendar,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Columns3,
   Filter,
-  Flag,
-  Hourglass,
   List,
   Loader2,
   Mail,
@@ -17,7 +14,6 @@ import {
   RotateCcw,
   Upload,
   Users,
-  XCircle,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -56,15 +52,17 @@ import {
 import {
   formatProjectTimeline,
   getAvatarToneClass,
+  getStatusStyle,
 } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
-import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
+import type { LeadRecord } from '@/types/lead'
 import { ExportLeadsMenu } from './components/ExportLeadsMenu'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
 import { PlatformBadge, StatusBadge } from './components/LeadBadges'
 import { LeadDetailDialog } from './components/LeadDetailDialog'
 import {
   useActiveSourcesQuery,
+  useActiveStatusesQuery,
   useDashboardQuery,
   useDeleteLeadMutation,
   useLeadsQuery,
@@ -73,6 +71,7 @@ import { exportServerLeads } from './lib/lead-export'
 import {
   buildSourceItemsMap,
   buildStatusItemsMap,
+  getStatusCount,
   resolveSourceName,
   resolveSourceSearchQuery,
 } from './lib/lead-summary'
@@ -152,6 +151,7 @@ export function AllLeadsPage() {
   }, [draftSearch, appliedSearch])
 
   const { data: sources = [] } = useActiveSourcesQuery()
+  const { data: statuses = [] } = useActiveStatusesQuery()
   const { data: dashboard } = useDashboardQuery()
   const yearOptions = useMemo(() => {
     const raw = (dashboard?.graph1 ?? [])
@@ -183,7 +183,7 @@ export function AllLeadsPage() {
     page,
     search: effectiveSearch,
     source_id: appliedSource,
-    status: appliedStatus,
+    status_id: appliedStatus,
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
   const totalLeads = leadsData?.total ?? leads.length
@@ -191,15 +191,14 @@ export function AllLeadsPage() {
   const deleteMutation = useDeleteLeadMutation()
 
   const counts = useMemo(
-    () => ({
-      All: dashboard?.all_count ?? totalLeads,
-      Pending: dashboard?.pending_count ?? 0,
-      Ongoing: dashboard?.ongoing_count ?? 0,
-      Approved: dashboard?.approved_count ?? 0,
-      Completed: dashboard?.completed_count ?? 0,
-      Cancel: dashboard?.cancel_count ?? 0,
-    }),
-    [dashboard, totalLeads],
+    () =>
+      statuses.map((status) => ({
+        id: String(status.id),
+        label: status.status_name,
+        count: getStatusCount(dashboard, status),
+        style: getStatusStyle(status.status_name),
+      })),
+    [dashboard, statuses],
   )
 
   const allOnPageSelected =
@@ -238,7 +237,7 @@ export function AllLeadsPage() {
       query: {
         search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
         source_id: appliedSource,
-        status: appliedStatus,
+        status_id: appliedStatus,
       },
     })
     if (count > 0) {
@@ -297,52 +296,20 @@ export function AllLeadsPage() {
   const summaryCards = [
     {
       label: 'All Leads',
-      count: counts.All,
+      count: dashboard?.all_count ?? totalLeads,
       status: 'all',
       icon: Users,
       cardBg: 'bg-status-all-card border-border',
       iconBg: 'bg-status-all-bg text-status-all',
     },
-    {
-      label: 'Pending',
-      count: counts.Pending,
-      status: 'Pending',
-      icon: Hourglass,
-      cardBg: 'bg-status-pending-card border-border',
-      iconBg: 'bg-status-pending-bg text-status-pending',
-    },
-    {
-      label: 'Ongoing',
-      count: counts.Ongoing,
-      status: 'Ongoing',
+    ...counts.map((item) => ({
+      label: item.label,
+      count: item.count,
+      status: item.id,
       icon: RefreshCw,
-      cardBg: 'bg-status-ongoing-card border-border',
-      iconBg: 'bg-status-ongoing-bg text-status-ongoing',
-    },
-    {
-      label: 'Approved',
-      count: counts.Approved,
-      status: 'Approved',
-      icon: CheckCircle2,
-      cardBg: 'bg-status-approved-card border-border',
-      iconBg: 'bg-status-approved-bg text-status-approved',
-    },
-    {
-      label: 'Completed',
-      count: counts.Completed,
-      status: 'Completed',
-      icon: Flag,
-      cardBg: 'bg-status-completed-card border-border',
-      iconBg: 'bg-status-completed-bg text-status-completed',
-    },
-    {
-      label: 'Cancel',
-      count: counts.Cancel,
-      status: 'Cancel',
-      icon: XCircle,
-      cardBg: 'bg-status-canceled-card border-border',
-      iconBg: 'bg-status-canceled-bg text-status-canceled',
-    },
+      cardBg: `${item.style.card} border-border`,
+      iconBg: item.style.badge,
+    })),
   ]
 
   return (
@@ -467,7 +434,7 @@ export function AllLeadsPage() {
                 Status
               </p>
               <Select
-                items={buildStatusItemsMap('all')}
+                items={buildStatusItemsMap(statuses, 'all')}
                 value={draftStatus}
                 onValueChange={(val) => {
                   const next = val ?? 'all'
@@ -482,9 +449,9 @@ export function AllLeadsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
-                  {LEAD_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
+                  {statuses.map((status) => (
+                    <SelectItem key={String(status.id)} value={String(status.id)}>
+                      {status.status_name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -676,7 +643,10 @@ export function AllLeadsPage() {
                             </div>
                           </div>
                         </div>
-                        <StatusBadge status={lead.status} />
+                        <StatusBadge
+                          status={lead.status_name ?? lead.status}
+                          subStatus={lead.status_sub_name}
+                        />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -852,7 +822,10 @@ export function AllLeadsPage() {
                             </TableCell>
                           ) : null}
                           <TableCell>
-                            <StatusBadge status={lead.status} />
+                            <StatusBadge
+                              status={lead.status_name ?? lead.status}
+                              subStatus={lead.status_sub_name}
+                            />
                           </TableCell>
                           <TableCell className="pr-3! text-right">
                             <LeadActionsMenu

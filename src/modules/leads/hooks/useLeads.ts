@@ -7,7 +7,6 @@ import {
 import type {
   CreateLeadPayload,
   LeadReportPayload,
-  LeadStatus,
   UpdateLeadPayload,
 } from '@/types/lead'
 import { leadApi, type LeadsQueryParams } from '../api/leadApi'
@@ -18,6 +17,9 @@ export const LEAD_QUERY_KEYS = {
   list: (params: LeadsQueryParams) => ['leads', 'list', params] as const,
   detail: (id: string | number) => ['leads', String(id)] as const,
   sources: ['activeSources'] as const,
+  statuses: ['activeStatus'] as const,
+  subStatuses: (statusId: string | number) =>
+    ['activeSubStatus', String(statusId)] as const,
 }
 
 export function useDashboardQuery() {
@@ -41,6 +43,23 @@ export function useActiveSourcesQuery() {
   })
 }
 
+export function useActiveStatusesQuery() {
+  return useQuery({
+    queryKey: LEAD_QUERY_KEYS.statuses,
+    queryFn: leadApi.getActiveStatuses,
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
+export function useActiveSubStatusesQuery(statusId: string | number | null) {
+  return useQuery({
+    queryKey: LEAD_QUERY_KEYS.subStatuses(statusId ?? ''),
+    queryFn: () => leadApi.getActiveSubStatuses(statusId!),
+    enabled: statusId !== null && statusId !== '',
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
 export function useLeadsQuery(params: LeadsQueryParams = {}) {
   const normalized: LeadsQueryParams = {
     page: params.page ?? 1,
@@ -52,6 +71,10 @@ export function useLeadsQuery(params: LeadsQueryParams = {}) {
         : undefined,
     status:
       params.status && params.status !== 'all' ? params.status : undefined,
+    status_id:
+      params.status_id !== undefined && String(params.status_id) !== 'all'
+        ? params.status_id
+        : undefined,
   }
   return useQuery({
     queryKey: LEAD_QUERY_KEYS.list(normalized),
@@ -103,7 +126,7 @@ export function useUpdateLeadStatusMutation() {
       status,
     }: {
       id: string | number
-      status: LeadStatus
+      status: string | number
     }) => leadApi.updateLeadStatus(id, status),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all })

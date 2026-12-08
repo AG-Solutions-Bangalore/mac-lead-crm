@@ -1,11 +1,12 @@
 import { apiClient } from '@/lib/api-client'
 import type {
+  ActiveStatus,
+  ActiveSubStatus,
   ActiveSource,
   CreateLeadPayload,
   LeadDashboardData,
   LeadRecord,
   LeadReportPayload,
-  LeadStatus,
   UpdateLeadPayload,
 } from '@/types/lead'
 
@@ -15,6 +16,7 @@ export interface LeadsQueryParams {
   search?: string
   source_id?: string
   status?: string
+  status_id?: string | number
 }
 
 export interface PaginatedLeadsResponse {
@@ -84,6 +86,18 @@ function extractItem<T>(payload: unknown): T | null {
   return payload as T
 }
 
+function normalizeLeadRecord(value: unknown): LeadRecord {
+  const lead = (value && typeof value === 'object'
+    ? value
+    : {}) as LeadRecord
+  const statusName = lead.status_name ?? lead.status ?? 'Pending'
+  return {
+    ...lead,
+    status: statusName,
+    status_name: statusName,
+  }
+}
+
 export const leadApi = {
   getDashboard: async (): Promise<LeadDashboardData> => {
     const res = await apiClient.get('/lead-data-dashboard')
@@ -91,11 +105,6 @@ export const leadApi = {
     return (
       data ?? {
         all_count: 0,
-        pending_count: 0,
-        ongoing_count: 0,
-        approved_count: 0,
-        completed_count: 0,
-        cancel_count: 0,
         graph1: [],
       }
     )
@@ -107,15 +116,33 @@ export const leadApi = {
       to_date: payload.to_date,
     }
     if (payload.status) {
-      body.status = payload.status
+      body.status = String(payload.status)
     }
     const res = await apiClient.post('/lead-data-report', body)
-    return extractArray<LeadRecord>(res.data, ['data', 'lead_data', 'leads'])
+    return extractArray<LeadRecord>(res.data, ['data', 'lead_data', 'leads']).map(
+      normalizeLeadRecord,
+    )
   },
 
   getActiveSources: async (): Promise<ActiveSource[]> => {
     const res = await apiClient.get('/activeSources')
     return extractArray<ActiveSource>(res.data, ['data', 'sources', 'activeSources'])
+  },
+
+  getActiveStatuses: async (): Promise<ActiveStatus[]> => {
+    const res = await apiClient.get('/activeStatus')
+    return extractArray<ActiveStatus>(res.data, ['data', 'statuses', 'activeStatus'])
+  },
+
+  getActiveSubStatuses: async (
+    statusId: string | number,
+  ): Promise<ActiveSubStatus[]> => {
+    const res = await apiClient.get(`/activeSubStatus/${statusId}`)
+    return extractArray<ActiveSubStatus>(res.data, [
+      'data',
+      'subStatuses',
+      'activeSubStatus',
+    ])
   },
 
   getLeads: async (
@@ -136,13 +163,18 @@ export const leadApi = {
     if (params.status && params.status !== 'all') {
       query.status = params.status
     }
+    if (params.status_id !== undefined && String(params.status_id) !== 'all') {
+      query.status_id = params.status_id
+    }
     const res = await apiClient.get('/lead-data', { params: query })
-    return extractPaginatedLeads(res.data)
+    const result = extractPaginatedLeads(res.data)
+    return { ...result, items: result.items.map(normalizeLeadRecord) }
   },
 
   getLeadById: async (id: string | number): Promise<LeadRecord | null> => {
     const res = await apiClient.get(`/lead-data/${id}`)
-    return extractItem<LeadRecord>(res.data)
+    const lead = extractItem<LeadRecord>(res.data)
+    return lead ? normalizeLeadRecord(lead) : null
   },
 
   createLead: async (payload: CreateLeadPayload) => {
@@ -155,13 +187,18 @@ export const leadApi = {
     return res.data
   },
 
-  deleteLead: async (id: string | number) => {
-    const res = await apiClient.delete(`/lead-data/${id}`)
+  /** Compatibility helper for the legacy inline status selector. */
+  updateLeadStatus: async (id: string | number, statusId: string | number) => {
+    const res = await apiClient.put(`/lead-data/${id}`, {
+      status_id: statusId,
+      status_sub_id: 0,
+      followup: [],
+    })
     return res.data
   },
 
-  updateLeadStatus: async (id: string | number, status: LeadStatus) => {
-    const res = await apiClient.patch(`/lead-datas/${id}/status`, { status })
+  deleteLead: async (id: string | number) => {
+    const res = await apiClient.delete(`/lead-data/${id}`)
     return res.data
   },
 

@@ -445,7 +445,7 @@ export async function exportLeadsExcel({
           style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
         }
       } else if (c === 10) {
-        const tone = STATUS_EXCEL_TONES[lead.status] ?? STATUS_EXCEL_TONES.Pending
+        const tone = STATUS_EXCEL_TONES[lead.status ?? 'Pending'] ?? STATUS_EXCEL_TONES.Pending
         style.fill = { fgColor: { rgb: tone.fill } }
         style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
       }
@@ -792,7 +792,7 @@ export async function exportLeadsExcel({
       lead.city || '—',
       formatPlatformLabel(lead.platform),
       formatExportDate(lead.lead_date),
-      lead.status,
+      lead.status ?? 'Pending',
       lead.remarks?.trim() || '—',
       '',
     ]),
@@ -854,7 +854,7 @@ export async function exportLeadsExcel({
         style.fill = { fgColor: { rgb: isHigh ? 'FEE2E2' : 'FEF3C7' } }
         style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: isHigh ? 'B91C1C' : 'B45309' } }
       } else if (c === 7) {
-        const tone = STATUS_EXCEL_TONES[lead.status] ?? STATUS_EXCEL_TONES.Pending
+        const tone = STATUS_EXCEL_TONES[lead.status ?? 'Pending'] ?? STATUS_EXCEL_TONES.Pending
         style.fill = { fgColor: { rgb: tone.fill } }
         style.font = { name: 'Calibri', sz: 10, bold: true, color: { rgb: tone.font } }
       }
@@ -915,7 +915,7 @@ export async function exportServerLeads({
             per_page: 1000,
             search: query?.search,
             source_id: query?.source_id,
-            status: query?.status,
+            status_id: query?.status_id,
           })
         ).items
 

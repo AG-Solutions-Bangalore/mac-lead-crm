@@ -1,19 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Calendar,
-  CheckCircle2,
   Download,
   FileBarChart2,
   FileSpreadsheet,
-  Flag,
-  Hourglass,
   Loader2,
   Mail,
   Phone,
   RefreshCw,
   Search,
   Users,
-  XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ExcelIcon } from '@/components/shared/ExcelIcon'
@@ -41,6 +37,7 @@ import {
 import {
   formatProjectTimeline,
   getAvatarToneClass,
+  getStatusStyle,
 } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import {
@@ -49,6 +46,7 @@ import {
 } from '@/modules/leads/components/LeadBadges'
 import {
   useActiveSourcesQuery,
+  useActiveStatusesQuery,
   useLeadReportMutation,
 } from '@/modules/leads/hooks/useLeads'
 import {
@@ -61,7 +59,7 @@ import {
   resolveSourceName,
   summarizeLeadStatuses,
 } from '@/modules/leads/lib/lead-summary'
-import { LEAD_STATUSES, type LeadRecord, type LeadStatus } from '@/types/lead'
+import type { LeadRecord } from '@/types/lead'
 
 function getDefaultFromDate(): string {
   const d = new Date()
@@ -76,17 +74,18 @@ function getTodayIso(): string {
 export function ReportsPage() {
   const [fromDate, setFromDate] = useState(getDefaultFromDate)
   const [toDate, setToDate] = useState(getTodayIso)
-  const [status, setStatus] = useState<LeadStatus | 'all'>('all')
+  const [status, setStatus] = useState<string>('all')
   const [reportRows, setReportRows] = useState<LeadRecord[]>([])
   const [isExportingExcel, setIsExportingExcel] = useState(false)
 
   const { data: sources = [] } = useActiveSourcesQuery()
+  const { data: statuses = [] } = useActiveStatusesQuery()
   const reportMutation = useLeadReportMutation()
 
   const runReport = async (
     from: string,
     to: string,
-    selectedStatus: LeadStatus | 'all',
+    selectedStatus: string,
   ) => {
     if (!from || !to) {
       toast.error('From Date and To Date are required.')
@@ -127,7 +126,7 @@ export function ReportsPage() {
       title: 'Mac Lead CRM — Lead Report',
       fromDate,
       toDate,
-      statusFilter: status === 'all' ? 'All Statuses' : status,
+      statusFilter: status === 'all' ? 'All Statuses' : selectedStatusName,
     })
     toast.success('Structured CSV report downloaded.')
   }
@@ -143,7 +142,7 @@ export function ReportsPage() {
         title: 'Mac Lead CRM — Lead Report',
         fromDate,
         toDate,
-        statusFilter: status === 'all' ? 'All Statuses' : status,
+        statusFilter: status === 'all' ? 'All Statuses' : selectedStatusName,
       })
       toast.success('Formatted Excel report (.xlsx) downloaded.')
     } catch {
@@ -154,6 +153,9 @@ export function ReportsPage() {
   }
 
   const summary = summarizeLeadStatuses(reportRows)
+  const selectedStatusName =
+    statuses.find((statusOption) => String(statusOption.id) === status)
+      ?.status_name ?? ''
   const shareLabel = (count: number) =>
     reportRows.length > 0
       ? `${Math.round((count / reportRows.length) * 1000) / 10}%`
@@ -169,51 +171,19 @@ export function ReportsPage() {
       iconBg: 'bg-brand-soft text-primary',
       valueColor: 'text-foreground',
     },
-    {
-      label: 'Pending',
-      value: summary.Pending,
-      share: shareLabel(summary.Pending),
-      icon: Hourglass,
-      cardBg: 'bg-status-pending-card border-border',
-      iconBg: 'bg-status-pending-bg text-status-pending',
-      valueColor: 'text-status-pending',
-    },
-    {
-      label: 'Ongoing',
-      value: summary.Ongoing,
-      share: shareLabel(summary.Ongoing),
-      icon: RefreshCw,
-      cardBg: 'bg-status-ongoing-card border-border',
-      iconBg: 'bg-status-ongoing-bg text-status-ongoing',
-      valueColor: 'text-status-ongoing',
-    },
-    {
-      label: 'Approved',
-      value: summary.Approved,
-      share: shareLabel(summary.Approved),
-      icon: CheckCircle2,
-      cardBg: 'bg-status-approved-card border-border',
-      iconBg: 'bg-status-approved-bg text-status-approved',
-      valueColor: 'text-status-approved',
-    },
-    {
-      label: 'Completed',
-      value: summary.Completed,
-      share: shareLabel(summary.Completed),
-      icon: Flag,
-      cardBg: 'bg-status-completed-card border-border',
-      iconBg: 'bg-status-completed-bg text-status-completed',
-      valueColor: 'text-status-completed',
-    },
-    {
-      label: 'Cancel',
-      value: summary.Cancel,
-      share: shareLabel(summary.Cancel),
-      icon: XCircle,
-      cardBg: 'bg-status-canceled-card border-border',
-      iconBg: 'bg-status-canceled-bg text-status-canceled',
-      valueColor: 'text-status-canceled',
-    },
+    ...statuses.map((statusOption) => {
+      const style = getStatusStyle(statusOption.status_name)
+      const value = summary[statusOption.status_name] ?? 0
+      return {
+        label: statusOption.status_name,
+        value,
+        share: shareLabel(value),
+        icon: RefreshCw,
+        cardBg: `${style.card} border-border`,
+        iconBg: style.badge,
+        valueColor: style.text,
+      }
+    }),
   ]
 
   return (
@@ -327,10 +297,10 @@ export function ReportsPage() {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Status</Label>
               <Select
-                items={buildStatusItemsMap('all')}
+                items={buildStatusItemsMap(statuses, 'all')}
                 value={status}
                 onValueChange={(val) => {
-                  const nextStatus = (val as LeadStatus | 'all') ?? 'all'
+                  const nextStatus = val ?? 'all'
                   setStatus(nextStatus)
                   if (fromDate && toDate && fromDate <= toDate) {
                     void runReport(fromDate, toDate, nextStatus)
@@ -342,9 +312,12 @@ export function ReportsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
-                  {LEAD_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
+                  {statuses.map((statusOption) => (
+                    <SelectItem
+                      key={String(statusOption.id)}
+                      value={String(statusOption.id)}
+                    >
+                      {statusOption.status_name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -384,7 +357,7 @@ export function ReportsPage() {
               <Calendar className="size-3.5" />
               {formatExportDate(fromDate)} — {formatExportDate(toDate)}
             </span>
-            {status !== 'all' ? <StatusBadge status={status} /> : null}
+            {status !== 'all' ? <StatusBadge status={selectedStatusName} /> : null}
             <span className="hidden items-center gap-1 text-muted-foreground sm:inline-flex">
               <FileSpreadsheet className="size-3.5 text-status-approved" />
               3 colorful sheets in Excel export
@@ -494,7 +467,10 @@ export function ReportsPage() {
                         </span>
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={lead.status} />
+                        <StatusBadge
+                          status={lead.status_name ?? lead.status}
+                          subStatus={lead.status_sub_name}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}

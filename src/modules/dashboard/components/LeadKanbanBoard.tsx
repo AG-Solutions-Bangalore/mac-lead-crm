@@ -8,12 +8,13 @@ import {
   StatusBadge,
 } from '@/modules/leads/components/LeadBadges'
 import { resolveSourceName } from '@/modules/leads/lib/lead-summary'
-import { LEAD_STATUSES, type ActiveSource, type LeadRecord } from '@/types/lead'
+import type { ActiveSource, ActiveStatus, LeadRecord } from '@/types/lead'
 
 interface LeadKanbanBoardProps {
   leads: LeadRecord[]
   sources: ActiveSource[]
   activeStatus: string
+  statuses: ActiveStatus[]
   onView: (id: string | number) => void
   onDelete: (id: string | number, name: string) => void
 }
@@ -22,13 +23,14 @@ export function LeadKanbanBoard({
   leads,
   sources,
   activeStatus,
+  statuses,
   onView,
   onDelete,
 }: LeadKanbanBoardProps) {
   const columns =
     activeStatus === 'All'
-      ? LEAD_STATUSES
-      : LEAD_STATUSES.filter((s) => s === activeStatus)
+      ? statuses
+      : statuses.filter((status) => String(status.id) === activeStatus)
 
   return (
     <div
@@ -40,11 +42,13 @@ export function LeadKanbanBoard({
       )}
     >
       {columns.map((statusCol) => {
-        const colLeads = leads.filter((l) => l.status === statusCol)
-        const style = getStatusStyle(statusCol)
+        const colLeads = leads.filter(
+          (lead) => String(lead.status_id) === String(statusCol.id),
+        )
+        const style = getStatusStyle(statusCol.status_name)
         return (
           <div
-            key={statusCol}
+            key={String(statusCol.id)}
             className={cn(
               'flex flex-col rounded-xl border border-border bg-muted/40',
               columns.length === 1
@@ -56,7 +60,7 @@ export function LeadKanbanBoard({
             <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
               <div className="flex items-center gap-2">
                 <span className={cn('size-2 rounded-full', style.dot)} />
-                <StatusBadge status={statusCol} />
+                <StatusBadge status={statusCol.status_name} />
               </div>
               <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground ring-1 ring-border">
                 {colLeads.length}
@@ -74,7 +78,7 @@ export function LeadKanbanBoard({
             >
               {colLeads.length === 0 ? (
                 <div className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-                  No {statusCol.toLowerCase()} leads
+                  No {statusCol.status_name.toLowerCase()} leads
                 </div>
               ) : (
                 colLeads.map((lead) => (
@@ -136,7 +140,10 @@ export function LeadKanbanBoard({
                       <span className="text-[11px] font-medium text-muted-foreground">
                         {resolveSourceName(lead, sources)}
                       </span>
-                      <StatusBadge status={lead.status} />
+                      <StatusBadge
+                        status={lead.status_name ?? lead.status}
+                        subStatus={lead.status_sub_name}
+                      />
                     </div>
                   </div>
                 ))

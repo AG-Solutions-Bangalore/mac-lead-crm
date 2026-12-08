@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Calendar,
-  CheckCircle2,
   Filter,
-  Flag,
-  Hourglass,
   Kanban,
   Loader2,
   Mail,
   Phone,
   Plus,
-  RefreshCw,
   RotateCcw,
   Table2,
   Users,
-  XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -39,7 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { getAvatarToneClass } from '@/lib/status-config'
+import { getAvatarToneClass, getStatusStyle } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import { ExportLeadsMenu } from '@/modules/leads/components/ExportLeadsMenu'
 import { LeadActionsMenu } from '@/modules/leads/components/LeadActionsMenu'
@@ -50,6 +45,7 @@ import {
 import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
 import {
   useActiveSourcesQuery,
+  useActiveStatusesQuery,
   useDashboardQuery,
   useDeleteLeadMutation,
   useLeadsQuery,
@@ -58,10 +54,11 @@ import { exportServerLeads } from '@/modules/leads/lib/lead-export'
 import {
   buildSourceItemsMap,
   buildStatusItemsMap,
+  getStatusCount,
   resolveSourceName,
   resolveSourceSearchQuery,
 } from '@/modules/leads/lib/lead-summary'
-import { LEAD_STATUSES, type LeadRecord } from '@/types/lead'
+import type { LeadRecord } from '@/types/lead'
 import {
   LeadConversionFunnelCard,
   LeadPerformanceAreaCard,
@@ -94,6 +91,7 @@ export function DashboardPage() {
 
   const { data: dashboard } = useDashboardQuery()
   const { data: sources = [] } = useActiveSourcesQuery()
+  const { data: statuses = [] } = useActiveStatusesQuery()
   const deleteMutation = useDeleteLeadMutation()
   const {
     data: leadsData,
@@ -102,7 +100,7 @@ export function DashboardPage() {
   } = useLeadsQuery({
     page: 1,
     per_page: viewMode === 'kanban' ? 50 : 10,
-    status: activeStatus === 'All' ? undefined : activeStatus,
+    status_id: activeStatus === 'All' ? undefined : activeStatus,
     source_id: appliedSource,
     search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
   })
@@ -117,17 +115,17 @@ export function DashboardPage() {
     name: string
   } | null>(null)
 
-  const counts = useMemo(
-    () => ({
-      All: dashboard?.all_count ?? leadsData?.total ?? leads.length,
-      Pending: dashboard?.pending_count ?? 0,
-      Ongoing: dashboard?.ongoing_count ?? 0,
-      Approved: dashboard?.approved_count ?? 0,
-      Completed: dashboard?.completed_count ?? 0,
-      Cancel: dashboard?.cancel_count ?? 0,
-    }),
-    [dashboard, leadsData?.total, leads.length],
+  const statusCounts = useMemo(
+    () =>
+      statuses.map((status) => ({
+        id: String(status.id),
+        name: status.status_name,
+        value: getStatusCount(dashboard, status),
+        color: getStatusStyle(status.status_name).hex,
+      })),
+    [dashboard, statuses],
   )
+  const totalCount = dashboard?.all_count ?? leadsData?.total ?? leads.length
 
   const visibleLeads = useMemo(() => leads.slice(0, 8), [leads])
   const graphRows = dashboard?.graph1 ?? []
@@ -161,46 +159,21 @@ export function DashboardPage() {
   const kpiCards = [
     {
       label: 'All Leads',
-      value: counts.All,
+      value: totalCount,
       icon: Users,
       cardBg: 'bg-status-all-card border-border',
       iconBg: 'bg-status-all-bg text-status-all',
     },
-    {
-      label: 'Pending',
-      value: counts.Pending,
-      icon: Hourglass,
-      cardBg: 'bg-status-pending-card border-border',
-      iconBg: 'bg-status-pending-bg text-status-pending',
-    },
-    {
-      label: 'Ongoing',
-      value: counts.Ongoing,
-      icon: RefreshCw,
-      cardBg: 'bg-status-ongoing-card border-border',
-      iconBg: 'bg-status-ongoing-bg text-status-ongoing',
-    },
-    {
-      label: 'Approved',
-      value: counts.Approved,
-      icon: CheckCircle2,
-      cardBg: 'bg-status-approved-card border-border',
-      iconBg: 'bg-status-approved-bg text-status-approved',
-    },
-    {
-      label: 'Completed',
-      value: counts.Completed,
-      icon: Flag,
-      cardBg: 'bg-status-completed-card border-border',
-      iconBg: 'bg-status-completed-bg text-status-completed',
-    },
-    {
-      label: 'Cancel',
-      value: counts.Cancel,
-      icon: XCircle,
-      cardBg: 'bg-status-canceled-card border-border',
-      iconBg: 'bg-status-canceled-bg text-status-canceled',
-    },
+    ...statuses.map((status) => {
+      const style = getStatusStyle(status.status_name)
+      return {
+        label: status.status_name,
+        value: statusCounts.find((item) => item.id === String(status.id))?.value ?? 0,
+        icon: Users,
+        cardBg: `${style.card} border-border`,
+        iconBg: style.badge,
+      }
+    }),
   ]
 
   const handleDashboardExport = async (format: 'excel' | 'csv') => {
@@ -213,9 +186,11 @@ export function DashboardPage() {
         appliedSource !== 'all'
           ? `Source: ${resolveSourceName({ source_id: appliedSource }, sources)}`
           : 'Dashboard Filtered Leads',
-      statusFilter: activeStatus === 'All' ? 'All Statuses' : activeStatus,
+      statusFilter:
+        statuses.find((status) => String(status.id) === activeStatus)?.status_name ??
+        'All Statuses',
       query: {
-        status: activeStatus === 'All' ? undefined : activeStatus,
+        status_id: activeStatus === 'All' ? undefined : activeStatus,
         source_id: appliedSource,
         search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
       },
@@ -237,8 +212,8 @@ export function DashboardPage() {
         actions={
           <>
             <ExportLeadsMenu
-              disabled={counts.All === 0}
-              countHint={`${leadsData?.total ?? counts.All} matching`}
+              disabled={totalCount === 0}
+              countHint={`${leadsData?.total ?? totalCount} matching`}
               onExportExcel={() => handleDashboardExport('excel')}
               onExportCsv={() => handleDashboardExport('csv')}
             />
@@ -308,7 +283,7 @@ export function DashboardPage() {
                 Lead Status
               </p>
               <Select
-                items={buildStatusItemsMap('All')}
+                items={buildStatusItemsMap(statuses, 'All')}
                 value={draftStatus}
                 onValueChange={(val) => {
                   const next = val ?? 'All'
@@ -321,9 +296,9 @@ export function DashboardPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="All">All Statuses</SelectItem>
-                  {LEAD_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
+                  {statuses.map((status) => (
+                    <SelectItem key={String(status.id)} value={String(status.id)}>
+                      {status.status_name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -394,20 +369,20 @@ export function DashboardPage() {
 
       {/* 3 Analytics Charts Row */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <LeadsStatusDonutCard counts={counts} />
+         <LeadsStatusDonutCard total={totalCount} statusCounts={statusCounts} />
         <LeadPerformanceAreaCard leads={leads} graphRows={graphRows} />
-        <LeadConversionFunnelCard counts={counts} />
+         <LeadConversionFunnelCard total={totalCount} statusCounts={statusCounts} />
       </div>
 
       {/* Recent Leads Table / Kanban Card */}
       <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
         <CardHeader className="flex flex-col gap-3 border-b border-border px-4 pt-2 pb-0! sm:flex-row sm:items-center sm:justify-between">
           <div className="flex w-full items-center gap-1 overflow-x-auto sm:w-auto">
-            {[
-              { key: 'All', label: `All Leads (${counts.All})` },
-              ...LEAD_STATUSES.map((s) => ({
-                key: s,
-                label: `${s} (${counts[s]})`,
+              {[
+              { key: 'All', label: `All Leads (${totalCount})` },
+              ...statusCounts.map((item) => ({
+                key: item.id,
+                label: `${item.name} (${item.value})`,
               })),
             ].map((tab) => {
               const active = activeStatus === tab.key
@@ -481,6 +456,7 @@ export function DashboardPage() {
               leads={leads}
               sources={sources}
               activeStatus={activeStatus}
+              statuses={statuses}
               onView={(id) => setDialogState({ id, mode: 'view' })}
               onDelete={(id, name) => setDeleteTarget({ id, name })}
             />
@@ -511,7 +487,10 @@ export function DashboardPage() {
                           </p>
                         </div>
                       </div>
-                      <StatusBadge status={lead.status} />
+                      <StatusBadge
+                        status={lead.status_name ?? lead.status}
+                        subStatus={lead.status_sub_name}
+                      />
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       <div className="flex items-center gap-2">
@@ -607,7 +586,10 @@ export function DashboardPage() {
                           <PlatformBadge platform={lead.platform} />
                         </TableCell>
                         <TableCell>
-                          <StatusBadge status={lead.status} />
+                          <StatusBadge
+                            status={lead.status_name ?? lead.status}
+                            subStatus={lead.status_sub_name}
+                          />
                         </TableCell>
                         <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">

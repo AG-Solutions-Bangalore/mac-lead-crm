@@ -7,27 +7,39 @@ import {
 } from '@/components/ui/select'
 import { getStatusStyle } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
-import { LEAD_STATUSES, type LeadStatus } from '@/types/lead'
-import { useUpdateLeadStatusMutation } from '../hooks/useLeads'
+import {
+  useActiveStatusesQuery,
+  useUpdateLeadStatusMutation,
+} from '../hooks/useLeads'
 import { StatusIcon } from './LeadBadges'
 
 interface LeadStatusSelectProps {
   leadId: string | number
   status: string
+  statusId?: string | number
 }
 
-export function LeadStatusSelect({ leadId, status }: LeadStatusSelectProps) {
+export function LeadStatusSelect({ leadId, status, statusId }: LeadStatusSelectProps) {
   const mutation = useUpdateLeadStatusMutation()
+  const { data: statuses = [] } = useActiveStatusesQuery()
   const label = status || 'Pending'
   const style = getStatusStyle(label)
+  const selectedId = String(
+    statusId ??
+      statuses.find((statusOption) => statusOption.status_name === label)?.id ??
+      '',
+  )
 
-  const handleChange = async (next: string) => {
+  const handleChange = async (nextId: string) => {
     try {
       await mutation.mutateAsync({
         id: leadId,
-        status: next as LeadStatus,
+        status: nextId,
       })
-      toast.success(`Status updated to ${next}`)
+      const nextLabel =
+        statuses.find((statusOption) => String(statusOption.id) === nextId)
+          ?.status_name ?? 'new status'
+      toast.success(`Status updated to ${nextLabel}`)
     } catch {
       toast.error('Failed to update status.')
     }
@@ -35,7 +47,7 @@ export function LeadStatusSelect({ leadId, status }: LeadStatusSelectProps) {
 
   return (
     <Select
-      value={label}
+      value={selectedId}
       onValueChange={(val) => {
         if (val) void handleChange(val)
       }}
@@ -53,11 +65,18 @@ export function LeadStatusSelect({ leadId, status }: LeadStatusSelectProps) {
         </span>
       </SelectTrigger>
       <SelectContent>
-        {LEAD_STATUSES.map((s) => (
-          <SelectItem key={s} value={s} className="text-xs">
+        {statuses.map((statusOption) => (
+          <SelectItem
+            key={String(statusOption.id)}
+            value={String(statusOption.id)}
+            className="text-xs"
+          >
             <span className="inline-flex items-center gap-1.5">
-              <StatusIcon status={s} className="size-3 shrink-0" />
-              <span>{s}</span>
+              <StatusIcon
+                status={statusOption.status_name}
+                className="size-3 shrink-0"
+              />
+              <span>{statusOption.status_name}</span>
             </span>
           </SelectItem>
         ))}

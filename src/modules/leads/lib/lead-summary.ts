@@ -1,4 +1,53 @@
-import type { ActiveSource, LeadRecord } from '@/types/lead'
+import type {
+  ActiveSource,
+  ActiveStatus,
+  LeadDashboardData,
+  LeadRecord,
+} from '@/types/lead'
+
+export function getLeadStatusName(lead: Pick<LeadRecord, 'status' | 'status_name'>): string {
+  return lead.status_name ?? lead.status ?? 'Pending'
+}
+
+export function getStatusCount(
+  dashboard: LeadDashboardData | undefined,
+  status: ActiveStatus,
+): number {
+  if (!dashboard) return 0
+  const key = `${status.status_name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')}_count`
+  const candidates = [key]
+  if (status.status_name.toLowerCase() === 'converted') {
+    candidates.push('converted_count')
+  }
+  for (const candidate of candidates) {
+    const value = dashboard[candidate]
+    if (typeof value === 'number' || typeof value === 'string') {
+      const count = Number(value)
+      if (Number.isFinite(count)) return count
+    }
+  }
+  return 0
+}
+
+export function getFollowUpSummary(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => {
+      if (typeof item === 'string' && item.trim()) return [item.trim()]
+      if (item && typeof item === 'object') {
+        const record = item as Record<string, unknown>
+        const text = [record.note, record.remarks, record.followup, record.date]
+          .filter(
+            (part): part is string =>
+              typeof part === 'string' && Boolean(part.trim()),
+          )
+          .join(' — ')
+        return text ? [text] : []
+      }
+      return []
+    })
+  }
+  return typeof value === 'string' && value.trim() ? [value.trim()] : []
+}
 
 export function resolveSourceName(
   lead: Pick<LeadRecord, 'source_id' | 'source_name'>,
@@ -35,45 +84,30 @@ export function buildSourceItemsMap(
   return map
 }
 
-/** Maps status values to human-readable labels for filter selects. */
-export function buildStatusItemsMap(allKey: 'all' | 'All' = 'all'): Record<string, string> {
+/** Maps API status IDs to human-readable labels for filter selects. */
+export function buildStatusItemsMap(
+  statuses: ActiveStatus[],
+  allKey: 'all' | 'All' = 'all',
+): Record<string, string> {
   return {
     [allKey]: 'All Statuses',
-    Pending: 'Pending',
-    Ongoing: 'Ongoing',
-    Approved: 'Approved',
-    Completed: 'Completed',
-    Cancel: 'Cancel',
+    ...Object.fromEntries(
+      statuses.map((status) => [String(status.id), status.status_name]),
+    ),
   }
 }
 
 export interface LeadStatusCounts {
   All: number
-  Pending: number
-  Ongoing: number
-  Approved: number
-  Completed: number
-  Cancel: number
+  [statusName: string]: number
 }
 
 export function summarizeLeadStatuses(leads: LeadRecord[]): LeadStatusCounts {
-  const summary: LeadStatusCounts = {
-    All: leads.length,
-    Pending: 0,
-    Ongoing: 0,
-    Approved: 0,
-    Completed: 0,
-    Cancel: 0,
-  }
+  const summary: LeadStatusCounts = { All: leads.length }
 
   for (const lead of leads) {
-    if (lead.status === 'Pending') summary.Pending += 1
-    else if (lead.status === 'Ongoing') summary.Ongoing += 1
-    else if (lead.status === 'Approved') summary.Approved += 1
-    else if (lead.status === 'Completed') summary.Completed += 1
-    else if (lead.status === 'Cancel' || lead.status === 'Canceled') {
-      summary.Cancel += 1
-    }
+    const status = getLeadStatusName(lead)
+    summary[status] = (summary[status] ?? 0) + 1
   }
 
   return summary

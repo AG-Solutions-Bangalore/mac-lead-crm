@@ -23,6 +23,7 @@ export function StatusIcon({
     case 'Ongoing':
       return <RefreshCw className={className} />
     case 'Approved':
+    case 'Converted':
       return <Check className={className} />
     case 'Completed':
       return <Flag className={className} />
@@ -36,9 +37,11 @@ export function StatusIcon({
 
 export function StatusBadge({
   status,
+  subStatus,
   className = '',
 }: {
   status?: string
+  subStatus?: string | null
   className?: string
 }) {
   const label = status || 'Pending'
@@ -53,6 +56,9 @@ export function StatusBadge({
     >
       <StatusIcon status={label} className="size-3 shrink-0" />
       <span>{label}</span>
+      {subStatus ? (
+        <span className="font-normal opacity-75">· {subStatus}</span>
+      ) : null}
     </span>
   )
 }

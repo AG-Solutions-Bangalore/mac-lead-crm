@@ -655,7 +655,10 @@ export function AddLeadsPage() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <StatusBadge status={lead.status} />
+                        <StatusBadge
+                          status={lead.status_name ?? lead.status}
+                          subStatus={lead.status_sub_name}
+                        />
                         <Button
                           type="button"
                           variant="outline"
