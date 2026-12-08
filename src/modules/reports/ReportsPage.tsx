@@ -461,20 +461,20 @@ export function ReportsPage() {
               ))}
               </div>
 
-              <div className="hidden min-w-0 overflow-x-auto lg:block">
-              <Table>
+              <div className="hidden min-w-0 lg:block">
+              <Table className="w-full table-fixed text-xs [&_td]:min-w-0 [&_td]:overflow-hidden [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3">
                 <TableHeader>
                   <TableRow className="bg-muted/70">
-                    <TableHead className="w-12 text-center">#</TableHead>
-                    <TableHead>Full Name</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>City</TableHead>
-                    <TableHead>Platform</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead>Start Project</TableHead>
-                    <TableHead>Lead Date</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead className="w-[4%] text-center">#</TableHead>
+                    <TableHead className="w-[13%]">Full Name</TableHead>
+                    <TableHead className="w-[11%]">Phone</TableHead>
+                    <TableHead className="w-[14%]">Email</TableHead>
+                    <TableHead className="w-[7%]">City</TableHead>
+                    <TableHead className="w-[8%]">Platform</TableHead>
+                    <TableHead className="w-[11%]">Source</TableHead>
+                    <TableHead className="w-[10%]">Start Project</TableHead>
+                    <TableHead className="w-[10%]">Lead Date</TableHead>
+                    <TableHead className="w-[12%]">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -508,7 +508,7 @@ export function ReportsPage() {
                             {lead.remarks ? (
                               <p
                                 title={lead.remarks}
-                                className="max-w-[180px] truncate text-[11px] text-muted-foreground"
+                                className="max-w-full truncate text-[11px] text-muted-foreground"
                               >
                                 {lead.remarks}
                               </p>
@@ -530,7 +530,7 @@ export function ReportsPage() {
                       </TableCell>
                       <TableCell>
                         {lead.city ? (
-                          <span className="inline-block rounded-md bg-status-ongoing-bg px-2 py-0.5 text-[11px] font-medium text-status-ongoing">
+                          <span className="block max-w-full truncate rounded-md bg-status-ongoing-bg px-2 py-0.5 text-[11px] font-medium text-status-ongoing">
                             {lead.city}
                           </span>
                         ) : (
@@ -538,12 +538,12 @@ export function ReportsPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <PlatformBadge platform={lead.platform} />
+                        <PlatformBadge platform={lead.platform} className="max-w-full" />
                       </TableCell>
-                      <TableCell className="text-xs font-medium text-foreground/90">
+                      <TableCell className="truncate text-xs font-medium text-foreground/90">
                         {resolveSourceName(lead, sources)}
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                      <TableCell className="truncate text-xs whitespace-nowrap text-muted-foreground">
                         {formatProjectTimeline(lead.start_your_project)}
                       </TableCell>
                       <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
@@ -555,6 +555,7 @@ export function ReportsPage() {
                       <TableCell>
                         <StatusBadge
                           status={lead.status_name ?? lead.status}
+                          className="max-w-full"
                         />
                       </TableCell>
                     </TableRow>
