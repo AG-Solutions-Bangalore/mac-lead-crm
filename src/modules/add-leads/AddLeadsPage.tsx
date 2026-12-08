@@ -550,7 +550,7 @@ export function AddLeadsPage() {
                       type="button"
                       variant="outline"
                       onClick={resetManualForm}
-                      className="h-10 gap-2 border-brand-border text-primary hover:bg-brand-soft sm:w-40"
+                      className="h-11 min-h-11 w-full shrink-0 gap-2 border-brand-border text-primary hover:bg-brand-soft sm:h-10 sm:min-h-10 sm:w-40"
                     >
                       <X className="size-4" />
                       Clear
@@ -558,7 +558,7 @@ export function AddLeadsPage() {
                     <Button
                       type="submit"
                       disabled={createLeadMutation.isPending}
-                      className="bg-brand-gradient h-10 flex-1 gap-2 text-white shadow-sm hover:opacity-95"
+                      className="bg-brand-gradient h-11 min-h-11 w-full shrink-0 gap-2 text-white shadow-sm hover:opacity-95 sm:h-10 sm:min-h-10 sm:flex-1"
                     >
                       {createLeadMutation.isPending ? (
                         <>
