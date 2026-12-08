@@ -93,7 +93,7 @@ export function LeadDetailDialog({
         id: leadId,
         payload: {
           status_id: statusId,
-          status_sub_id: statusSubId || 0,
+          status_sub_id: statusSubId && statusSubId !== '0' ? statusSubId : null,
           followup: followup.trim(),
           remarks,
         },
@@ -136,7 +136,7 @@ export function LeadDetailDialog({
             }
             className="space-y-4"
           >
-            <div className="grid min-w-0 grid-cols-1 gap-3 rounded-lg bg-muted p-3.5 text-sm sm:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-2 rounded-lg bg-muted p-3.5 text-sm sm:grid-cols-2">
               <div className="flex items-center gap-2">
                 <Phone className="size-4 text-muted-foreground" />
                 <span>{lead.phone_number || '—'}</span>

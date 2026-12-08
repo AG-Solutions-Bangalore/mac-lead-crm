@@ -191,7 +191,7 @@ export const leadApi = {
   updateLeadStatus: async (id: string | number, statusId: string | number) => {
     const res = await apiClient.put(`/lead-data/${id}`, {
       status_id: statusId,
-      status_sub_id: 0,
+      status_sub_id: null,
       followup: '',
     })
     return res.data

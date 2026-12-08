@@ -63,7 +63,8 @@ export interface CreateLeadPayload {
 
 export interface UpdateLeadPayload {
   status_id: number | string
-  status_sub_id: number | string
+  /** Null means the selected status has no sub-status. */
+  status_sub_id: number | string | null
   /** The API writes this into the scalar l_followup.followup column. */
   followup: string
   remarks?: string
