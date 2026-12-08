@@ -645,7 +645,6 @@ export function AllLeadsPage() {
                         </div>
                         <StatusBadge
                           status={lead.status_name ?? lead.status}
-                          subStatus={lead.status_sub_name}
                         />
                       </div>
 
@@ -689,7 +688,7 @@ export function AllLeadsPage() {
               </div>
 
               {/* Desktop Table View */}
-              <div className="hidden overflow-x-auto lg:block">
+              <div className="hidden min-w-0 overflow-hidden lg:block">
                 <Table className="text-xs [&_td]:px-2 [&_td]:py-2.5 [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-[11px] [&_th]:font-semibold">
                   <TableHeader>
                     <TableRow className="bg-muted/70">
@@ -821,10 +820,9 @@ export function AllLeadsPage() {
                               </span>
                             </TableCell>
                           ) : null}
-                          <TableCell>
+                          <TableCell className="whitespace-nowrap">
                             <StatusBadge
                               status={lead.status_name ?? lead.status}
-                              subStatus={lead.status_sub_name}
                             />
                           </TableCell>
                           <TableCell className="pr-3! text-right">

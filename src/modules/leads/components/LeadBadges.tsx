@@ -49,15 +49,18 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap',
+        'inline-flex max-w-full items-center gap-1 overflow-hidden rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap',
         style.badge,
         className,
       )}
+      title={subStatus ? `${label} · ${subStatus}` : label}
     >
       <StatusIcon status={label} className="size-3 shrink-0" />
-      <span>{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
       {subStatus ? (
-        <span className="font-normal opacity-75">· {subStatus}</span>
+        <span className="min-w-0 truncate font-normal opacity-75">
+          · {subStatus}
+        </span>
       ) : null}
     </span>
   )

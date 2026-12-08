@@ -128,7 +128,14 @@ export function LeadDetailDialog({
             <Loader2 className="size-6 animate-spin text-primary" />
           </div>
         ) : lead ? (
-          <form onSubmit={handleSave} className="space-y-4">
+          <form
+            onSubmit={
+              isEditing && !readOnly
+                ? handleSave
+                : (event) => event.preventDefault()
+            }
+            className="space-y-4"
+          >
             <div className="grid min-w-0 grid-cols-1 gap-3 rounded-lg bg-muted p-3.5 text-sm sm:grid-cols-2">
               <div className="flex items-center gap-2">
                 <Phone className="size-4 text-muted-foreground" />
@@ -303,10 +310,14 @@ export function LeadDetailDialog({
                   {!readOnly ? (
                     <Button
                       type="button"
-                      onClick={() => setIsEditing(true)}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        setIsEditing(true)
+                      }}
                       className="bg-brand-gradient text-white hover:opacity-95"
                     >
-                      Edit Status / Remarks
+                      Edit
                     </Button>
                   ) : null}
                 </>
