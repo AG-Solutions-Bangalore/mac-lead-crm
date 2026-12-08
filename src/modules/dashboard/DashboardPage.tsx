@@ -18,13 +18,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   Table,
   TableBody,
@@ -49,8 +43,6 @@ import {
 } from '@/modules/leads/hooks/useLeads'
 import { exportServerLeads } from '@/modules/leads/lib/lead-export'
 import {
-  buildSourceItemsMap,
-  buildStatusItemsMap,
   getStatusCount,
   resolveSourceName,
   resolveSourceSearchQuery,
@@ -254,58 +246,50 @@ export function DashboardPage() {
               <span>Filters</span>
             </div>
 
-            <div className="w-full space-y-1 sm:w-40">
+            <div className="w-full space-y-1 sm:w-44">
               <p className="text-[11px] font-medium text-muted-foreground">
                 Lead Status
               </p>
-              <Select
-                items={buildStatusItemsMap(statuses, 'All')}
+              <SearchableSelect
+                items={[
+                  { value: 'All', label: 'All Statuses' },
+                  ...statuses.map((status) => ({
+                    value: String(status.id),
+                    label: status.status_name,
+                  })),
+                ]}
                 value={draftStatus}
                 onValueChange={(val) => {
                   const next = val ?? 'All'
                   setDraftStatus(next)
                   setActiveStatus(next)
                 }}
-              >
-                <SelectTrigger className="h-9! w-full bg-card">
-                  <SelectValue placeholder="All Statuses" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="All">All Statuses</SelectItem>
-                  {statuses.map((status) => (
-                    <SelectItem key={String(status.id)} value={String(status.id)}>
-                      {status.status_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="All Statuses"
+                searchPlaceholder="Search status..."
+              />
             </div>
 
-            <div className="w-full space-y-1 sm:w-40">
+            <div className="w-full space-y-1 sm:w-44">
               <p className="text-[11px] font-medium text-muted-foreground">
                 Lead Source
               </p>
-              <Select
-                items={buildSourceItemsMap(sources, 'All Sources')}
+              <SearchableSelect
+                items={[
+                  { value: 'all', label: 'All Sources' },
+                  ...sources.map((s) => ({
+                    value: String(s.id),
+                    label: s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`,
+                  })),
+                ]}
                 value={draftSource}
                 onValueChange={(val) => {
                   const next = val ?? 'all'
                   setDraftSource(next)
                   setAppliedSource(next)
                 }}
-              >
-                <SelectTrigger className="h-9! w-full bg-card">
-                  <SelectValue placeholder="All Sources" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Sources</SelectItem>
-                  {sources.map((s) => (
-                    <SelectItem key={String(s.id)} value={String(s.id)}>
-                      {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="All Sources"
+                searchPlaceholder="Search sources..."
+              />
             </div>
 
             <div className="w-full space-y-1 sm:w-64">

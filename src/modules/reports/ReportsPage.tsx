@@ -19,13 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   Table,
   TableBody,
@@ -55,7 +49,6 @@ import {
   formatExportDate,
 } from '@/modules/leads/lib/lead-export'
 import {
-  buildStatusItemsMap,
   resolveSourceName,
   summarizeLeadStatuses,
 } from '@/modules/leads/lib/lead-summary'
@@ -303,8 +296,14 @@ export function ReportsPage() {
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Status</Label>
-              <Select
-                items={buildStatusItemsMap(statuses, 'all')}
+              <SearchableSelect
+                items={[
+                  { value: 'all', label: 'All Statuses' },
+                  ...statuses.map((statusOption) => ({
+                    value: String(statusOption.id),
+                    label: statusOption.status_name,
+                  })),
+                ]}
                 value={status}
                 onValueChange={(val) => {
                   const nextStatus = val ?? 'all'
@@ -313,22 +312,9 @@ export function ReportsPage() {
                     void runReport(fromDate, toDate, nextStatus)
                   }
                 }}
-              >
-                <SelectTrigger className="h-9! w-full bg-card">
-                  <SelectValue placeholder="All Statuses" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  {statuses.map((statusOption) => (
-                    <SelectItem
-                      key={String(statusOption.id)}
-                      value={String(statusOption.id)}
-                    >
-                      {statusOption.status_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="All Statuses"
+                searchPlaceholder="Search status..."
+              />
             </div>
 
             <Button

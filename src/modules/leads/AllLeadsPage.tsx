@@ -17,7 +17,6 @@ import {
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -34,13 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   Table,
   TableBody,
@@ -65,13 +58,10 @@ import {
   useActiveSourcesQuery,
   useActiveStatusesQuery,
   useDashboardQuery,
-  useDeleteLeadMutation,
   useLeadsQuery,
 } from './hooks/useLeads'
 import { exportServerLeads } from './lib/lead-export'
 import {
-  buildSourceItemsMap,
-  buildStatusItemsMap,
   getStatusCount,
   resolveSourceName,
   resolveSourceSearchQuery,
@@ -126,10 +116,6 @@ export function AllLeadsPage() {
     id: string | number | null
     mode: 'view' | 'edit'
   }>({ id: null, mode: 'view' })
-  const [deleteTarget, setDeleteTarget] = useState<{
-    id: string | number
-    name: string
-  } | null>(null)
 
   useEffect(() => {
     const q = searchParams.get('q') ?? ''
@@ -163,14 +149,6 @@ export function AllLeadsPage() {
     return Array.from(new Set(raw))
   }, [dashboard?.graph1])
 
-  const yearItems = useMemo(
-    () => ({
-      all: 'All Years',
-      ...Object.fromEntries(yearOptions.map((y) => [y, y])),
-    }),
-    [yearOptions],
-  )
-
   const yearSearchTerm =
     appliedYear !== 'all' ? appliedYear.slice(0, 4) : ''
   const effectiveSearch =
@@ -191,7 +169,6 @@ export function AllLeadsPage() {
   const leads = leadsData?.items ?? EMPTY_LEADS
   const totalLeads = leadsData?.total ?? leads.length
   const lastPage = leadsData?.lastPage ?? 1
-  const deleteMutation = useDeleteLeadMutation()
 
   const counts = useMemo(
     () =>
@@ -279,21 +256,6 @@ export function AllLeadsPage() {
     setPage(1)
     if (searchParams.toString()) {
       setSearchParams({}, { replace: true })
-    }
-  }
-
-  const handleDelete = (id: string | number, name: string) => {
-    setDeleteTarget({ id, name })
-  }
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return
-    try {
-      await deleteMutation.mutateAsync(deleteTarget.id)
-      toast.success('Lead deleted.')
-      setDeleteTarget(null)
-    } catch {
-      toast.error('Failed to delete lead.')
     }
   }
 
@@ -408,8 +370,14 @@ export function AllLeadsPage() {
               <p className="text-[11px] font-medium text-muted-foreground">
                 Source
               </p>
-              <Select
-                items={buildSourceItemsMap(sources, 'All Sources')}
+              <SearchableSelect
+                items={[
+                  { value: 'all', label: 'All Sources' },
+                  ...sources.map((s) => ({
+                    value: String(s.id),
+                    label: s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`,
+                  })),
+                ]}
                 value={draftSource}
                 onValueChange={(val) => {
                   const next = val ?? 'all'
@@ -418,27 +386,23 @@ export function AllLeadsPage() {
                   setSelectedIds([])
                   setPage(1)
                 }}
-              >
-                <SelectTrigger className="h-9! w-full bg-card">
-                  <SelectValue placeholder="All Sources" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Sources</SelectItem>
-                  {sources.map((s) => (
-                    <SelectItem key={String(s.id)} value={String(s.id)}>
-                      {s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="All Sources"
+                searchPlaceholder="Search sources..."
+              />
             </div>
 
             <div className="w-full space-y-1 sm:w-40">
               <p className="text-[11px] font-medium text-muted-foreground">
                 Status
               </p>
-              <Select
-                items={buildStatusItemsMap(statuses, 'all')}
+              <SearchableSelect
+                items={[
+                  { value: 'all', label: 'All Statuses' },
+                  ...statuses.map((status) => ({
+                    value: String(status.id),
+                    label: status.status_name,
+                  })),
+                ]}
                 value={draftStatus}
                 onValueChange={(val) => {
                   const next = val ?? 'all'
@@ -447,27 +411,20 @@ export function AllLeadsPage() {
                   setSelectedIds([])
                   setPage(1)
                 }}
-              >
-                <SelectTrigger className="h-9! w-full bg-card">
-                  <SelectValue placeholder="All Statuses" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  {statuses.map((status) => (
-                    <SelectItem key={String(status.id)} value={String(status.id)}>
-                      {status.status_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="All Statuses"
+                searchPlaceholder="Search status..."
+              />
             </div>
 
             <div className="w-full space-y-1 sm:w-32">
               <p className="text-[11px] font-medium text-muted-foreground">
                 Year
               </p>
-              <Select
-                items={yearItems}
+              <SearchableSelect
+                items={[
+                  { value: 'all', label: 'All Years' },
+                  ...yearOptions.map((year) => ({ value: year, label: year })),
+                ]}
                 value={draftYear}
                 onValueChange={(val) => {
                   const next = val ?? 'all'
@@ -476,19 +433,9 @@ export function AllLeadsPage() {
                   setSelectedIds([])
                   setPage(1)
                 }}
-              >
-                <SelectTrigger className="h-9! w-full bg-card">
-                  <SelectValue placeholder="All Years" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Years</SelectItem>
-                  {yearOptions.map((year) => (
-                    <SelectItem key={year} value={year}>
-                      {year}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="All Years"
+                searchPlaceholder="Search year..."
+              />
             </div>
 
             <div className="w-full space-y-1 sm:w-64">
@@ -682,8 +629,6 @@ export function AllLeadsPage() {
                           onEdit={() =>
                             setDialogState({ id: lead.id, mode: 'edit' })
                           }
-                          onDelete={() => handleDelete(lead.id, lead.full_name)}
-                          isDeleting={deleteMutation.isPending}
                         />
                       </div>
                     </div>
@@ -837,10 +782,6 @@ export function AllLeadsPage() {
                               onEdit={() =>
                                 setDialogState({ id: lead.id, mode: 'edit' })
                               }
-                              onDelete={() =>
-                                handleDelete(lead.id, lead.full_name)
-                              }
-                              isDeleting={deleteMutation.isPending}
                             />
                           </TableCell>
                         </TableRow>
@@ -930,16 +871,6 @@ export function AllLeadsPage() {
         leadId={dialogState.id}
         initialMode={dialogState.mode}
         onClose={() => setDialogState({ id: null, mode: 'view' })}
-      />
-
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="Delete Lead"
-        description={`Are you sure you want to delete "${deleteTarget?.name ?? 'this lead'}"? This action cannot be undone.`}
-        confirmLabel="Delete Lead"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   )

@@ -12,13 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Textarea } from '@/components/ui/textarea'
 import {
   useActiveSourcesQuery,
@@ -68,20 +62,6 @@ export function LeadDetailDialog({
       remarks !== (lead?.remarks ?? '') ||
       followup.trim() !== '')
   const followUpEntries = getFollowUpEntries(lead?.followup, statuses, subStatuses)
-
-  const statusItems = Object.fromEntries(
-    statuses.map((statusOption) => [
-      String(statusOption.id),
-      statusOption.status_name,
-    ]),
-  )
-  const subStatusItems = Object.fromEntries([
-    ['0', 'No sub-status'],
-    ...subStatuses.map((subStatus) => [
-      String(subStatus.id),
-      subStatus.status_sub_name,
-    ]),
-  ])
 
   useEffect(() => {
     setIsEditing(initialMode === 'edit')
@@ -197,53 +177,37 @@ export function LeadDetailDialog({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label>Status</Label>
-                    <Select
-                      items={statusItems}
+                    <SearchableSelect
+                      items={statuses.map((statusOption) => ({
+                        value: String(statusOption.id),
+                        label: statusOption.status_name,
+                      }))}
                       value={statusId}
                       onValueChange={(val) => {
                         setStatusId(val ?? '')
                         setStatusSubId('0')
                       }}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {statuses.map((statusOption) => (
-                          <SelectItem
-                            key={String(statusOption.id)}
-                            value={String(statusOption.id)}
-                          >
-                            {statusOption.status_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder="Select status"
+                      searchPlaceholder="Search status..."
+                    />
                   </div>
 
                   <div className="space-y-1.5">
                     <Label>Sub-status</Label>
-                    <Select
-                      items={subStatusItems}
+                    <SearchableSelect
+                      items={[
+                        { value: '0', label: 'No sub-status' },
+                        ...subStatuses.map((subStatus) => ({
+                          value: String(subStatus.id),
+                          label: subStatus.status_sub_name,
+                        })),
+                      ]}
                       value={statusSubId}
                       onValueChange={(val) => setStatusSubId(val ?? '0')}
                       disabled={subStatuses.length === 0}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="No sub-status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">No sub-status</SelectItem>
-                        {subStatuses.map((subStatus) => (
-                          <SelectItem
-                            key={String(subStatus.id)}
-                            value={String(subStatus.id)}
-                          >
-                            {subStatus.status_sub_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder="No sub-status"
+                      searchPlaceholder="Search sub-status..."
+                    />
                   </div>
                 </div>
 
