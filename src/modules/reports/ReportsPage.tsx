@@ -61,14 +61,21 @@ import {
 } from '@/modules/leads/lib/lead-summary'
 import type { LeadRecord } from '@/types/lead'
 
+function formatLocalIsoDate(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function getDefaultFromDate(): string {
   const d = new Date()
-  d.setDate(d.getDate() - 30)
-  return d.toISOString().slice(0, 10)
+  d.setDate(1)
+  return formatLocalIsoDate(d)
 }
 
 function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10)
+  return formatLocalIsoDate(new Date())
 }
 
 export function ReportsPage() {
