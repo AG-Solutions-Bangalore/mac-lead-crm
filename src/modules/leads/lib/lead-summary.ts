@@ -5,6 +5,25 @@ import type {
   LeadRecord,
 } from '@/types/lead'
 
+const STATUS_DISPLAY_ORDER: Record<string, number> = {
+  pending: 0,
+  converted: 1,
+  cancel: 2,
+  canceled: 2,
+}
+
+/** Keeps the status order consistent across dashboard cards, filters, lists, and dialogs. */
+export function orderActiveStatuses(statuses: ActiveStatus[]): ActiveStatus[] {
+  return statuses
+    .map((status, index) => ({ status, index }))
+    .sort((a, b) => {
+      const aRank = STATUS_DISPLAY_ORDER[a.status.status_name.trim().toLowerCase()] ?? 99
+      const bRank = STATUS_DISPLAY_ORDER[b.status.status_name.trim().toLowerCase()] ?? 99
+      return aRank - bRank || a.index - b.index
+    })
+    .map(({ status }) => status)
+}
+
 export function getLeadStatusName(lead: Pick<LeadRecord, 'status' | 'status_name'>): string {
   return lead.status_name ?? lead.status ?? 'Pending'
 }

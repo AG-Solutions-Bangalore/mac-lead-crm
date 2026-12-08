@@ -9,6 +9,7 @@ import type {
   LeadReportPayload,
   UpdateLeadPayload,
 } from '@/types/lead'
+import { orderActiveStatuses } from '../lib/lead-summary'
 
 export interface LeadsQueryParams {
   page?: number
@@ -131,7 +132,9 @@ export const leadApi = {
 
   getActiveStatuses: async (): Promise<ActiveStatus[]> => {
     const res = await apiClient.get('/activeStatus')
-    return extractArray<ActiveStatus>(res.data, ['data', 'statuses', 'activeStatus'])
+    return orderActiveStatuses(
+      extractArray<ActiveStatus>(res.data, ['data', 'statuses', 'activeStatus']),
+    )
   },
 
   getActiveSubStatuses: async (
