@@ -15,6 +15,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { DashboardGraphRow, LeadRecord } from '@/types/lead'
 
 export interface StatusCountItem {
@@ -135,7 +136,7 @@ export function LeadPerformanceAreaCard({
   const data = (() => {
     const byDate = new Map<string, number>()
     for (const lead of leads) {
-      const d = lead.lead_date?.slice(5, 10) || 'Recent'
+      const d = lead.lead_date ? formatDateDDMMYYYY(lead.lead_date) : 'Recent'
       byDate.set(d, (byDate.get(d) ?? 0) + 1)
     }
     const entries = Array.from(byDate.entries()).slice(0, 7).reverse()

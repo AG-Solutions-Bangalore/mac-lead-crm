@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -35,19 +34,17 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { getAvatarToneClass, getStatusStyle } from '@/lib/status-config'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import { ExportLeadsMenu } from '@/modules/leads/components/ExportLeadsMenu'
-import { LeadActionsMenu } from '@/modules/leads/components/LeadActionsMenu'
 import {
   PlatformBadge,
   StatusBadge,
 } from '@/modules/leads/components/LeadBadges'
-import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
 import {
   useActiveSourcesQuery,
   useActiveStatusesQuery,
   useDashboardQuery,
-  useDeleteLeadMutation,
   useLeadsQuery,
 } from '@/modules/leads/hooks/useLeads'
 import { exportServerLeads } from '@/modules/leads/lib/lead-export'
@@ -92,7 +89,6 @@ export function DashboardPage() {
   const { data: dashboard } = useDashboardQuery()
   const { data: sources = [] } = useActiveSourcesQuery()
   const { data: statuses = [] } = useActiveStatusesQuery()
-  const deleteMutation = useDeleteLeadMutation()
   const {
     data: leadsData,
     isLoading,
@@ -105,15 +101,6 @@ export function DashboardPage() {
     search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
-
-  const [dialogState, setDialogState] = useState<{
-    id: string | number | null
-    mode: 'view' | 'edit'
-  }>({ id: null, mode: 'view' })
-  const [deleteTarget, setDeleteTarget] = useState<{
-    id: string | number
-    name: string
-  } | null>(null)
 
   const statusCounts = useMemo(
     () =>
@@ -143,17 +130,6 @@ export function DashboardPage() {
     setActiveStatus('All')
     setAppliedSource('all')
     setAppliedSearch('')
-  }
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return
-    try {
-      await deleteMutation.mutateAsync(deleteTarget.id)
-      toast.success('Lead deleted.')
-      setDeleteTarget(null)
-    } catch {
-      toast.error('Failed to delete lead.')
-    }
   }
 
   const kpiCards = [
@@ -457,8 +433,6 @@ export function DashboardPage() {
               sources={sources}
               activeStatus={activeStatus}
               statuses={statuses}
-              onView={(id) => setDialogState({ id, mode: 'view' })}
-              onDelete={(id, name) => setDeleteTarget({ id, name })}
             />
           ) : (
             <>
@@ -497,20 +471,9 @@ export function DashboardPage() {
                         <PlatformBadge platform={lead.platform} />
                         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="size-3" />
-                          {lead.lead_date || '—'}
+                          {formatDateDDMMYYYY(lead.lead_date)}
                         </span>
                       </div>
-                      <LeadActionsMenu
-                        onView={() =>
-                          setDialogState({ id: lead.id, mode: 'view' })
-                        }
-                        onDelete={() =>
-                          setDeleteTarget({
-                            id: lead.id,
-                            name: lead.full_name,
-                          })
-                        }
-                      />
                     </div>
                   </div>
                 ))}
@@ -528,7 +491,6 @@ export function DashboardPage() {
                       <TableHead>Platform</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Created On</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -594,21 +556,8 @@ export function DashboardPage() {
                         <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
                             <Calendar className="size-3.5 text-muted-foreground" />
-                            {lead.lead_date || '—'}
+                            {formatDateDDMMYYYY(lead.lead_date)}
                           </span>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <LeadActionsMenu
-                            onView={() =>
-                              setDialogState({ id: lead.id, mode: 'view' })
-                            }
-                            onDelete={() =>
-                              setDeleteTarget({
-                                id: lead.id,
-                                name: lead.full_name,
-                              })
-                            }
-                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -620,22 +569,6 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
-      <LeadDetailDialog
-        leadId={dialogState.id}
-        initialMode={dialogState.mode}
-        readOnly
-        onClose={() => setDialogState({ id: null, mode: 'view' })}
-      />
-
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="Delete Lead"
-        description={`Are you sure you want to delete "${deleteTarget?.name ?? 'this lead'}"? This action cannot be undone.`}
-        confirmLabel="Delete Lead"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleteTarget(null)}
-      />
     </div>
   )
 }

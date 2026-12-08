@@ -55,6 +55,7 @@ import {
   getStatusStyle,
 } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { LeadRecord } from '@/types/lead'
 import { ExportLeadsMenu } from './components/ExportLeadsMenu'
 import { LeadActionsMenu } from './components/LeadActionsMenu'
@@ -669,7 +670,7 @@ export function AllLeadsPage() {
                       <div className="flex items-center justify-between pt-1">
                         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="size-3" />
-                          {lead.lead_date || '—'}
+                          {formatDateDDMMYYYY(lead.lead_date)}
                         </span>
                         <LeadActionsMenu
                           onView={() =>
@@ -816,7 +817,7 @@ export function AllLeadsPage() {
                             <TableCell className="whitespace-nowrap text-muted-foreground">
                               <span className="inline-flex items-center gap-1">
                                 <Calendar className="size-3 shrink-0 text-muted-foreground" />
-                                {lead.lead_date || '—'}
+                                {formatDateDDMMYYYY(lead.lead_date)}
                               </span>
                             </TableCell>
                           ) : null}

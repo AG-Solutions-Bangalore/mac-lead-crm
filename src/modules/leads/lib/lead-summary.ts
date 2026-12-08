@@ -4,6 +4,7 @@ import type {
   LeadDashboardData,
   LeadRecord,
 } from '@/types/lead'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 
 const STATUS_DISPLAY_ORDER: Record<string, number> = {
   pending: 0,
@@ -55,12 +56,14 @@ export function getFollowUpSummary(value: unknown): string[] {
       if (item && typeof item === 'object') {
         const record = item as Record<string, unknown>
         const text = [
-          record.followup_date,
+          typeof record.followup_date === 'string'
+            ? formatDateDDMMYYYY(record.followup_date)
+            : record.followup_date,
           record.followup_time,
           record.note,
           record.remarks,
           record.followup,
-          record.date,
+          typeof record.date === 'string' ? formatDateDDMMYYYY(record.date) : record.date,
         ]
           .filter(
             (part): part is string =>

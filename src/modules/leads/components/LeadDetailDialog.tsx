@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2, Mail, MapPin, Phone } from 'lucide-react'
 import { toast } from 'sonner'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -119,7 +120,7 @@ export function LeadDetailDialog({
             ) : null}
           </DialogTitle>
           <DialogDescription>
-            Lead #{leadId} • {lead?.lead_date || '—'}
+            Lead #{leadId} • {formatDateDDMMYYYY(lead?.lead_date)}
           </DialogDescription>
         </DialogHeader>
 

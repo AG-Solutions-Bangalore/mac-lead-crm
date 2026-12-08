@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
 import type { CellObject, WorkSheet } from 'xlsx-js-style'
 import { formatProjectTimeline } from '@/lib/status-config'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { leadApi, type LeadsQueryParams } from '@/modules/leads/api/leadApi'
 import {
   getTopPlatforms,
@@ -91,16 +92,9 @@ function getTimelineExcelTone(timeline?: string): {
   return null
 }
 
-/** Formats ISO date strings into readable report dates such as "Dec 05, 2026". */
+/** Formats dates consistently for the UI and exported reports. */
 export function formatExportDate(value?: string): string {
-  if (!value) return '—'
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleDateString('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-  })
+  return formatDateDDMMYYYY(value)
 }
 
 function formatLeadCode(id: LeadRecord['id']): string {

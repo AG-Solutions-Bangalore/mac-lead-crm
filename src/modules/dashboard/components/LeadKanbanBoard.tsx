@@ -1,8 +1,8 @@
 import { Calendar, Mail, Phone } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { getAvatarToneClass, getStatusStyle } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
-import { LeadActionsMenu } from '@/modules/leads/components/LeadActionsMenu'
 import {
   PlatformBadge,
   StatusBadge,
@@ -15,8 +15,6 @@ interface LeadKanbanBoardProps {
   sources: ActiveSource[]
   activeStatus: string
   statuses: ActiveStatus[]
-  onView: (id: string | number) => void
-  onDelete: (id: string | number, name: string) => void
 }
 
 export function LeadKanbanBoard({
@@ -24,8 +22,6 @@ export function LeadKanbanBoard({
   sources,
   activeStatus,
   statuses,
-  onView,
-  onDelete,
 }: LeadKanbanBoardProps) {
   const columns =
     activeStatus === 'All'
@@ -107,10 +103,6 @@ export function LeadKanbanBoard({
                           </p>
                         </div>
                       </div>
-                      <LeadActionsMenu
-                        onView={() => onView(lead.id)}
-                        onDelete={() => onDelete(lead.id, lead.full_name)}
-                      />
                     </div>
 
                     <div className="space-y-1 text-xs text-muted-foreground">
@@ -132,7 +124,7 @@ export function LeadKanbanBoard({
                       <PlatformBadge platform={lead.platform} />
                       <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                         <Calendar className="size-3" />
-                        {lead.lead_date || '—'}
+                        {formatDateDDMMYYYY(lead.lead_date)}
                       </span>
                     </div>
 

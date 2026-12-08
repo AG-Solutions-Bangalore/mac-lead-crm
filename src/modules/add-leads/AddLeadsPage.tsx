@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ExcelIcon } from '@/components/shared/ExcelIcon'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -629,7 +630,7 @@ export function AddLeadsPage() {
                           </p>
                           <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                             <Calendar className="size-3 shrink-0" />
-                            <span>{lead.lead_date || '—'}</span>
+                            <span>{formatDateDDMMYYYY(lead.lead_date)}</span>
                           </p>
                         </div>
                       </div>
