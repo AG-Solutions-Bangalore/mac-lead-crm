@@ -282,10 +282,6 @@ export function AllLeadsPage() {
     }
   }
 
-  const handleDelete = (id: string | number, name: string) => {
-    setDeleteTarget({ id, name })
-  }
-
   const confirmDelete = async () => {
     if (!deleteTarget) return
     try {
@@ -682,8 +678,6 @@ export function AllLeadsPage() {
                           onEdit={() =>
                             setDialogState({ id: lead.id, mode: 'edit' })
                           }
-                          onDelete={() => handleDelete(lead.id, lead.full_name)}
-                          isDeleting={deleteMutation.isPending}
                         />
                       </div>
                     </div>
@@ -837,10 +831,6 @@ export function AllLeadsPage() {
                               onEdit={() =>
                                 setDialogState({ id: lead.id, mode: 'edit' })
                               }
-                              onDelete={() =>
-                                handleDelete(lead.id, lead.full_name)
-                              }
-                              isDeleting={deleteMutation.isPending}
                             />
                           </TableCell>
                         </TableRow>
