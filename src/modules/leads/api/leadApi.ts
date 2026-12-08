@@ -192,7 +192,7 @@ export const leadApi = {
     const res = await apiClient.put(`/lead-data/${id}`, {
       status_id: statusId,
       status_sub_id: 0,
-      followup: [],
+      followup: '',
     })
     return res.data
   },

@@ -29,6 +29,12 @@ export function LeadStatusSelect({ leadId, status, statusId }: LeadStatusSelectP
       statuses.find((statusOption) => statusOption.status_name === label)?.id ??
       '',
   )
+  const statusItems = Object.fromEntries(
+    statuses.map((statusOption) => [
+      String(statusOption.id),
+      statusOption.status_name,
+    ]),
+  )
 
   const handleChange = async (nextId: string) => {
     try {
@@ -47,6 +53,7 @@ export function LeadStatusSelect({ leadId, status, statusId }: LeadStatusSelectP
 
   return (
     <Select
+      items={statusItems}
       value={selectedId}
       onValueChange={(val) => {
         if (val) void handleChange(val)

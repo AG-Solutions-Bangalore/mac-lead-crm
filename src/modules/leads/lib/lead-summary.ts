@@ -35,7 +35,14 @@ export function getFollowUpSummary(value: unknown): string[] {
       if (typeof item === 'string' && item.trim()) return [item.trim()]
       if (item && typeof item === 'object') {
         const record = item as Record<string, unknown>
-        const text = [record.note, record.remarks, record.followup, record.date]
+        const text = [
+          record.followup_date,
+          record.followup_time,
+          record.note,
+          record.remarks,
+          record.followup,
+          record.date,
+        ]
           .filter(
             (part): part is string =>
               typeof part === 'string' && Boolean(part.trim()),

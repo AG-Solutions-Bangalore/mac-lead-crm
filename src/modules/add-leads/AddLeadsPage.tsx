@@ -71,17 +71,6 @@ import {
   useLeadsQuery,
 } from '@/modules/leads/hooks/useLeads'
 
-const START_PROJECT_OPTIONS = [
-  { value: 'immediately', label: 'Immediately' },
-  { value: 'within_1_month', label: 'Within 1 Month' },
-  { value: 'within_3_months', label: 'Within 3 Months' },
-  { value: 'within_6_months', label: 'Within 6 Months' },
-]
-
-const START_PROJECT_ITEMS: Record<string, string> = Object.fromEntries(
-  START_PROJECT_OPTIONS.map((o) => [o.value, o.label]),
-)
-
 const BULK_HISTORY_KEY = 'mac_lead_bulk_uploads'
 
 interface BulkUploadHistoryItem {
@@ -522,25 +511,16 @@ export function AddLeadsPage() {
                         <Rocket className="size-3.5 text-primary" />
                         <span>Start Your Project</span>
                       </Label>
-                      <Select
-                        items={START_PROJECT_ITEMS}
-                        value={startYourProject}
-                        onValueChange={(val) => setStartYourProject(val ?? '')}
-                      >
-                        <SelectTrigger className="h-10! w-full bg-card">
-                          <span className="inline-flex items-center gap-2">
-                            <Rocket className="size-4 shrink-0 text-primary" />
-                            <SelectValue placeholder="Select Start Your Project" />
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {START_PROJECT_OPTIONS.map((opt) => (
-                            <SelectItem key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="relative">
+                        <Rocket className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-primary" />
+                        <Input
+                          id="start-your-project"
+                          placeholder="e.g. within_1_month"
+                          value={startYourProject}
+                          onChange={(e) => setStartYourProject(e.target.value)}
+                          className="h-10 bg-card pl-9"
+                        />
+                      </div>
                     </div>
                   </div>
 

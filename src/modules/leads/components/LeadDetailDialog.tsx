@@ -51,8 +51,22 @@ export function LeadDetailDialog({
   const [statusId, setStatusId] = useState('')
   const [statusSubId, setStatusSubId] = useState('0')
   const [remarks, setRemarks] = useState('')
-  const [followup, setFollowup] = useState<unknown>([])
+  const [followup, setFollowup] = useState('')
   const { data: subStatuses = [] } = useActiveSubStatusesQuery(statusId || null)
+
+  const statusItems = Object.fromEntries(
+    statuses.map((statusOption) => [
+      String(statusOption.id),
+      statusOption.status_name,
+    ]),
+  )
+  const subStatusItems = Object.fromEntries([
+    ['0', 'No sub-status'],
+    ...subStatuses.map((subStatus) => [
+      String(subStatus.id),
+      subStatus.status_sub_name,
+    ]),
+  ])
 
   useEffect(() => {
     setIsEditing(initialMode === 'edit')
@@ -66,7 +80,7 @@ export function LeadDetailDialog({
       setStatusId(String(lead.status_id ?? fallbackStatus?.id ?? ''))
       setStatusSubId(String(lead.status_sub_id ?? 0))
       setRemarks(lead.remarks ?? '')
-      setFollowup(lead.followup ?? [])
+      setFollowup('')
     }
   }, [lead, statuses])
 
@@ -80,7 +94,7 @@ export function LeadDetailDialog({
         payload: {
           status_id: statusId,
           status_sub_id: statusSubId || 0,
-          followup,
+          followup: followup.trim(),
           remarks,
         },
       })
@@ -93,9 +107,9 @@ export function LeadDetailDialog({
 
   return (
     <Dialog open={Boolean(leadId)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto p-3 sm:max-h-[calc(100dvh-2rem)] sm:p-4 lg:max-w-2xl xl:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between pr-6">
+          <DialogTitle className="flex flex-wrap items-start gap-2 pr-8">
             <span>{lead?.full_name || 'Lead Details'}</span>
             {lead?.status ? (
               <StatusBadge
@@ -115,14 +129,14 @@ export function LeadDetailDialog({
           </div>
         ) : lead ? (
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 rounded-lg bg-muted p-3.5 text-sm sm:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-3 rounded-lg bg-muted p-3.5 text-sm sm:grid-cols-2">
               <div className="flex items-center gap-2">
                 <Phone className="size-4 text-muted-foreground" />
                 <span>{lead.phone_number || '—'}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="size-4 text-muted-foreground" />
-                <span className="truncate">{lead.email || '—'}</span>
+                <span className="min-w-0 break-all">{lead.email || '—'}</span>
               </div>
               <div className="flex items-center gap-2">
                 <MapPin className="size-4 text-muted-foreground" />
@@ -161,6 +175,7 @@ export function LeadDetailDialog({
                 <div className="space-y-1.5">
                   <Label>Status</Label>
                   <Select
+                    items={statusItems}
                     value={statusId}
                     onValueChange={(val) => {
                       setStatusId(val ?? '')
@@ -186,6 +201,7 @@ export function LeadDetailDialog({
                 <div className="space-y-1.5">
                   <Label>Sub-status</Label>
                   <Select
+                    items={subStatusItems}
                     value={statusSubId}
                     onValueChange={(val) => setStatusSubId(val ?? '0')}
                     disabled={subStatuses.length === 0}
@@ -214,6 +230,17 @@ export function LeadDetailDialog({
                     placeholder="Add remarks or follow-up notes..."
                   />
                 </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="lead-followup">Follow-up note</Label>
+                  <Textarea
+                    id="lead-followup"
+                    rows={2}
+                    value={followup}
+                    onChange={(e) => setFollowup(e.target.value)}
+                    placeholder="Optional note for this follow-up"
+                  />
+                </div>
               </div>
             ) : (
               <div className="space-y-3 rounded-lg border border-border p-3 text-sm">
@@ -236,12 +263,13 @@ export function LeadDetailDialog({
               </div>
             )}
 
-            <DialogFooter>
+            <DialogFooter className="sticky bottom-0 z-10 -mx-3 -mb-3 bg-popover/95 backdrop-blur-sm sm:-mx-4 sm:-mb-4">
               {isEditing && !readOnly ? (
                 <>
                   <Button
                     type="button"
                     variant="outline"
+                    className="min-h-10 w-full sm:w-auto"
                     onClick={() => {
                       if (initialMode === 'edit') {
                         onClose()
@@ -255,7 +283,7 @@ export function LeadDetailDialog({
                   <Button
                     type="submit"
                     disabled={updateMutation.isPending}
-                    className="bg-brand-gradient text-white hover:opacity-95"
+                    className="bg-brand-gradient min-h-10 w-full text-white hover:opacity-95 sm:w-auto"
                   >
                     {updateMutation.isPending ? (
                       <>

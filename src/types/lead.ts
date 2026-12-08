@@ -64,7 +64,8 @@ export interface CreateLeadPayload {
 export interface UpdateLeadPayload {
   status_id: number | string
   status_sub_id: number | string
-  followup: LeadFollowUp
+  /** The API writes this into the scalar l_followup.followup column. */
+  followup: string
   remarks?: string
 }
 
