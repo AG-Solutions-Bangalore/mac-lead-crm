@@ -578,8 +578,8 @@ export function AddLeadsPage() {
             </Card>
 
             {/* Right: Recent Leads */}
-            <Card className="min-w-0 gap-0 py-0 shadow-xs lg:col-span-5">
-              <CardHeader className="flex flex-row items-center justify-between px-5 pt-5 pb-3">
+            <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs lg:col-span-5">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
                 <CardTitle className="flex items-center gap-2 text-base font-bold">
                   <List className="size-4 text-primary" />
                   <span>Recent Leads</span>
@@ -595,7 +595,7 @@ export function AddLeadsPage() {
                 </Link>
               </CardHeader>
 
-              <CardContent className="space-y-3 px-5 pb-5">
+              <CardContent className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
                 {recentLeads.length === 0 ? (
                   <p className="py-10 text-center text-sm text-muted-foreground">
                     No leads added yet.
@@ -604,7 +604,7 @@ export function AddLeadsPage() {
                   recentLeads.map((lead) => (
                     <div
                       key={String(lead.id)}
-                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-xs"
+                      className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-xs sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar className="size-10 shrink-0">
@@ -634,38 +634,40 @@ export function AddLeadsPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex w-full min-w-0 items-center justify-between gap-2 border-t border-border/70 pt-2.5 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
                         <StatusBadge
                           status={lead.status_name ?? lead.status}
-                          subStatus={lead.status_sub_name}
+                          className="min-w-0 max-w-[calc(100%-5.5rem)]"
                         />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          onClick={() => setEditLeadId(lead.id)}
-                          className="size-8 rounded-lg border-border bg-muted/60 text-foreground hover:border-brand-border hover:bg-brand-soft hover:text-primary"
-                          aria-label="Edit lead"
-                          title="Edit lead"
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          onClick={() =>
-                            setDeleteTarget({
-                              id: lead.id,
-                              name: lead.full_name,
-                            })
-                          }
-                          className="size-8 rounded-lg border-transparent bg-status-canceled-bg text-status-canceled hover:opacity-90"
-                          aria-label="Delete lead"
-                          title="Delete lead"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setEditLeadId(lead.id)}
+                            className="size-9 rounded-lg border-border bg-muted/60 text-foreground hover:border-brand-border hover:bg-brand-soft hover:text-primary sm:size-8"
+                            aria-label="Edit lead"
+                            title="Edit lead"
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() =>
+                              setDeleteTarget({
+                                id: lead.id,
+                                name: lead.full_name,
+                              })
+                            }
+                            className="size-9 rounded-lg border-transparent bg-status-canceled-bg text-status-canceled hover:opacity-90 sm:size-8"
+                            aria-label="Delete lead"
+                            title="Delete lead"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))
