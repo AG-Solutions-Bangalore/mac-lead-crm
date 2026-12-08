@@ -71,10 +71,6 @@ export function useLeadsQuery(params: LeadsQueryParams = {}) {
         : undefined,
     status:
       params.status && params.status !== 'all' ? params.status : undefined,
-    status_id:
-      params.status_id !== undefined && String(params.status_id) !== 'all'
-        ? params.status_id
-        : undefined,
   }
   return useQuery({
     queryKey: LEAD_QUERY_KEYS.list(normalized),

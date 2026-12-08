@@ -27,7 +27,7 @@ import {
   useLeadDetailQuery,
   useUpdateLeadMutation,
 } from '../hooks/useLeads'
-import { getFollowUpSummary, resolveSourceName } from '../lib/lead-summary'
+import { getFollowUpEntries, resolveSourceName } from '../lib/lead-summary'
 import { StatusBadge } from './LeadBadges'
 
 interface LeadDetailDialogProps {
@@ -54,6 +54,20 @@ export function LeadDetailDialog({
   const [remarks, setRemarks] = useState('')
   const [followup, setFollowup] = useState('')
   const { data: subStatuses = [] } = useActiveSubStatusesQuery(statusId || null)
+
+  const initialStatusId = String(
+    lead?.status_id ??
+      statuses.find((statusOption) => statusOption.status_name === lead?.status_name)?.id ??
+      '',
+  )
+  const initialStatusSubId = String(lead?.status_sub_id ?? 0)
+  const isDirty =
+    Boolean(lead && statuses.length > 0) &&
+    (statusId !== initialStatusId ||
+      statusSubId !== initialStatusSubId ||
+      remarks !== (lead?.remarks ?? '') ||
+      followup.trim() !== '')
+  const followUpEntries = getFollowUpEntries(lead?.followup, statuses, subStatuses)
 
   const statusItems = Object.fromEntries(
     statuses.map((statusOption) => [
@@ -180,52 +194,57 @@ export function LeadDetailDialog({
 
             {isEditing && !readOnly ? (
               <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label>Status</Label>
-                  <Select
-                    items={statusItems}
-                    value={statusId}
-                    onValueChange={(val) => {
-                      setStatusId(val ?? '')
-                      setStatusSubId('0')
-                    }}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statuses.map((statusOption) => (
-                        <SelectItem
-                          key={String(statusOption.id)}
-                          value={String(statusOption.id)}
-                        >
-                          {statusOption.status_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Status</Label>
+                    <Select
+                      items={statusItems}
+                      value={statusId}
+                      onValueChange={(val) => {
+                        setStatusId(val ?? '')
+                        setStatusSubId('0')
+                      }}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {statuses.map((statusOption) => (
+                          <SelectItem
+                            key={String(statusOption.id)}
+                            value={String(statusOption.id)}
+                          >
+                            {statusOption.status_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div className="space-y-1.5">
-                  <Label>Sub-status</Label>
-                  <Select
-                    items={subStatusItems}
-                    value={statusSubId}
-                    onValueChange={(val) => setStatusSubId(val ?? '0')}
-                    disabled={subStatuses.length === 0}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="No sub-status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="0">No sub-status</SelectItem>
-                      {subStatuses.map((subStatus) => (
-                        <SelectItem key={String(subStatus.id)} value={String(subStatus.id)}>
-                          {subStatus.status_sub_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="space-y-1.5">
+                    <Label>Sub-status</Label>
+                    <Select
+                      items={subStatusItems}
+                      value={statusSubId}
+                      onValueChange={(val) => setStatusSubId(val ?? '0')}
+                      disabled={subStatuses.length === 0}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="No sub-status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">No sub-status</SelectItem>
+                        {subStatuses.map((subStatus) => (
+                          <SelectItem
+                            key={String(subStatus.id)}
+                            value={String(subStatus.id)}
+                          >
+                            {subStatus.status_sub_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -258,10 +277,23 @@ export function LeadDetailDialog({
                 </div>
                 <div className="space-y-1 border-t border-border pt-3">
                   <p className="text-xs font-medium text-muted-foreground">Follow-up history</p>
-                  {getFollowUpSummary(lead.followup).length > 0 ? (
-                    <ul className="list-disc space-y-1 pl-4">
-                      {getFollowUpSummary(lead.followup).map((item) => (
-                        <li key={item}>{item}</li>
+                  {followUpEntries.length > 0 ? (
+                    <ul className="space-y-2">
+                      {followUpEntries.map((entry, index) => (
+                        <li
+                          key={`${entry.dateTime}-${entry.userName}-${index}`}
+                          className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs"
+                        >
+                          <span>{entry.dateTime}</span>
+                          <span aria-hidden="true">-</span>
+                          <span>{entry.userName}</span>
+                          <span aria-hidden="true">-</span>
+                          <span className="font-medium">{entry.followup}</span>
+                          <span aria-hidden="true">-</span>
+                          <span>{entry.status}</span>
+                          <span aria-hidden="true">-</span>
+                          <span>{entry.subStatus}</span>
+                        </li>
                       ))}
                     </ul>
                   ) : (
@@ -290,7 +322,7 @@ export function LeadDetailDialog({
                   </Button>
                   <Button
                     type="submit"
-                    disabled={updateMutation.isPending}
+                    disabled={updateMutation.isPending || !isDirty}
                     className="bg-brand-gradient min-h-10 w-full text-white hover:opacity-95 sm:w-auto"
                   >
                     {updateMutation.isPending ? (

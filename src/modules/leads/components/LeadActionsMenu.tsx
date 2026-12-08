@@ -1,12 +1,5 @@
-import { Eye, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 
 interface LeadActionsMenuProps {
   onView: () => void
@@ -49,47 +42,20 @@ export function LeadActionsMenu({
         </Button>
       ) : null}
 
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="More actions"
-              title="More actions"
-            />
-          }
+      {onDelete ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={isDeleting}
+          onClick={onDelete}
+          className="size-6 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          aria-label="Delete lead"
+          title="Delete lead"
         >
-          <MoreHorizontal className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuItem onClick={onView}>
-            <Eye className="mr-2 size-3.5" />
-            View Details
-          </DropdownMenuItem>
-          {onEdit ? (
-            <DropdownMenuItem onClick={onEdit}>
-              <Pencil className="mr-2 size-3.5" />
-              Edit Lead
-            </DropdownMenuItem>
-          ) : null}
-          {onDelete ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={isDeleting}
-                onClick={onDelete}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="mr-2 size-3.5" />
-                Delete
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <Trash2 className="size-3.5" />
+        </Button>
+      ) : null}
     </div>
   )
 }

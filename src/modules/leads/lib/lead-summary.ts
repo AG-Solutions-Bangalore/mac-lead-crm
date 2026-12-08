@@ -1,6 +1,7 @@
 import type {
   ActiveSource,
   ActiveStatus,
+  ActiveSubStatus,
   LeadDashboardData,
   LeadRecord,
 } from '@/types/lead'
@@ -49,33 +50,71 @@ export function getStatusCount(
   return 0
 }
 
-export function getFollowUpSummary(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => {
-      if (typeof item === 'string' && item.trim()) return [item.trim()]
-      if (item && typeof item === 'object') {
-        const record = item as Record<string, unknown>
-        const text = [
-          typeof record.followup_date === 'string'
-            ? formatDateDDMMYYYY(record.followup_date)
-            : record.followup_date,
-          record.followup_time,
-          record.note,
-          record.remarks,
-          record.followup,
-          typeof record.date === 'string' ? formatDateDDMMYYYY(record.date) : record.date,
-        ]
-          .filter(
-            (part): part is string =>
-              typeof part === 'string' && Boolean(part.trim()),
-          )
-          .join(' — ')
-        return text ? [text] : []
-      }
-      return []
-    })
+export interface LeadFollowUpEntry {
+  dateTime: string
+  userName: string
+  followup: string
+  status: string
+  subStatus: string
+}
+
+/** Normalizes follow-up history into the fields shown in the lead detail dialog. */
+export function getFollowUpEntries(
+  value: unknown,
+  statuses: ActiveStatus[] = [],
+  subStatuses: ActiveSubStatus[] = [],
+): LeadFollowUpEntry[] {
+  if (typeof value === 'string' && value.trim()) {
+    return [
+      {
+        dateTime: '—',
+        userName: '—',
+        followup: value.trim(),
+        status: '—',
+        subStatus: '—',
+      },
+    ]
   }
-  return typeof value === 'string' && value.trim() ? [value.trim()] : []
+  if (!Array.isArray(value)) return []
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const record = item as Record<string, unknown>
+    const date = record.followup_date ?? record.date
+    const time = record.followup_time ?? record.time
+    const statusId = record.followup_status_id
+    const subStatusId = record.followup_status_sub_id
+    const statusName =
+      (typeof record.followup_status_name === 'string' &&
+        record.followup_status_name.trim()) ||
+      statuses.find((status) => String(status.id) === String(statusId))?.status_name ||
+      (statusId !== null && statusId !== undefined ? `Status #${statusId}` : '—')
+    const subStatusName =
+      (typeof record.followup_status_sub_name === 'string' &&
+        record.followup_status_sub_name.trim()) ||
+      subStatuses.find((subStatus) => String(subStatus.id) === String(subStatusId))
+        ?.status_sub_name ||
+      (subStatusId !== null && subStatusId !== undefined
+        ? `Sub-status #${subStatusId}`
+        : '—')
+    const dateTime = [
+      typeof date === 'string' ? formatDateDDMMYYYY(date) : '',
+      typeof time === 'string' ? time : '',
+    ]
+      .filter(Boolean)
+      .join(' / ') || '—'
+    const followup =
+      (typeof record.followup === 'string' && record.followup.trim()) ||
+      (typeof record.note === 'string' && record.note.trim()) ||
+      (typeof record.remarks === 'string' && record.remarks.trim()) ||
+      '—'
+    const userName =
+      (typeof record.user_name === 'string' && record.user_name.trim()) ||
+      (typeof record.userName === 'string' && record.userName.trim()) ||
+      '—'
+
+    return [{ dateTime, userName, followup, status: statusName, subStatus: subStatusName }]
+  })
 }
 
 export function resolveSourceName(

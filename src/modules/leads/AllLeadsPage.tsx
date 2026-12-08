@@ -154,6 +154,8 @@ export function AllLeadsPage() {
   const { data: sources = [] } = useActiveSourcesQuery()
   const { data: statuses = [] } = useActiveStatusesQuery()
   const { data: dashboard } = useDashboardQuery()
+  const appliedStatusName =
+    statuses.find((status) => String(status.id) === appliedStatus)?.status_name
   const yearOptions = useMemo(() => {
     const raw = (dashboard?.graph1 ?? [])
       .map((item) => String(item.year ?? '').trim())
@@ -184,7 +186,7 @@ export function AllLeadsPage() {
     page,
     search: effectiveSearch,
     source_id: appliedSource,
-    status_id: appliedStatus,
+    status: appliedStatus === 'all' ? undefined : appliedStatusName,
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
   const totalLeads = leadsData?.total ?? leads.length
@@ -234,11 +236,12 @@ export function AllLeadsPage() {
         selectedIds.length > 0
           ? `${selectedIds.length} Selected Leads`
           : 'Filtered Leads Directory',
-      statusFilter: appliedStatus === 'all' ? 'All Statuses' : appliedStatus,
+      statusFilter:
+        appliedStatus === 'all' ? 'All Statuses' : appliedStatusName ?? appliedStatus,
       query: {
         search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
         source_id: appliedSource,
-        status_id: appliedStatus,
+        status: appliedStatus === 'all' ? undefined : appliedStatusName,
       },
     })
     if (count > 0) {

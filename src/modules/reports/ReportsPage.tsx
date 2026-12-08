@@ -96,10 +96,13 @@ export function ReportsPage() {
       return
     }
     try {
+      const selectedStatusName =
+        statuses.find((statusOption) => String(statusOption.id) === selectedStatus)
+          ?.status_name ?? ''
       const rows = await reportMutation.mutateAsync({
         from_date: from,
         to_date: to,
-        status: selectedStatus === 'all' ? '' : selectedStatus,
+        status: selectedStatus === 'all' ? '' : selectedStatusName,
       })
       setReportRows(rows)
     } catch {
