@@ -187,7 +187,7 @@ export function ReportsPage() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <PageHeader
         title="Reports"
         subtitle="Filter and export formatted Excel & CSV lead reports with status breakdown."
@@ -222,14 +222,14 @@ export function ReportsPage() {
       />
 
       {/* Colored Status Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
         {kpiCards.map((kpi) => {
           const Icon = kpi.icon
           return (
             <div
               key={kpi.label}
               className={cn(
-                'flex items-center gap-3 rounded-xl border px-3.5 py-3 shadow-2xs',
+                'flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 shadow-2xs sm:gap-3 sm:px-3.5',
                 kpi.cardBg,
               )}
             >
@@ -261,10 +261,10 @@ export function ReportsPage() {
 
       {/* Report Filter Form */}
       <Card className="min-w-0 gap-0 py-0 shadow-xs">
-        <CardContent className="p-4">
+          <CardContent className="p-3 sm:p-4">
           <form
             onSubmit={handleSubmit}
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
+            className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:items-end"
           >
             <div className="space-y-1.5">
               <Label htmlFor="report-from" className="text-xs font-semibold">
@@ -347,15 +347,17 @@ export function ReportsPage() {
 
       {/* Report Results Table */}
       <Card className="min-w-0 gap-0 overflow-hidden py-0 shadow-xs">
-        <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5">
+        <CardHeader className="flex flex-col items-start gap-3 border-b border-border px-3.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <CardTitle className="flex items-center gap-2 text-base font-bold">
             <FileBarChart2 className="size-4 text-primary" />
             <span>Report Results ({reportRows.length})</span>
           </CardTitle>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-medium text-primary">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs sm:w-auto sm:justify-end">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-medium text-primary">
               <Calendar className="size-3.5" />
-              {formatExportDate(fromDate)} — {formatExportDate(toDate)}
+              <span className="truncate">
+                {formatExportDate(fromDate)} — {formatExportDate(toDate)}
+              </span>
             </span>
             {status !== 'all' ? <StatusBadge status={selectedStatusName} /> : null}
             <span className="hidden items-center gap-1 text-muted-foreground sm:inline-flex">
@@ -375,7 +377,91 @@ export function ReportsPage() {
               No leads found for the selected date range and status.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              <div className="divide-y divide-border lg:hidden">
+              {reportRows.map((lead, idx) => (
+                <article key={String(lead.id)} className="space-y-3 p-3.5 sm:p-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <Avatar size="sm" className="size-9 shrink-0">
+                      <AvatarFallback
+                        className={cn(
+                          'text-xs font-bold',
+                          getAvatarToneClass(lead.full_name),
+                        )}
+                      >
+                        {(lead.full_name || 'L').trim().charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {idx + 1}. {lead.full_name || '—'}
+                          </p>
+                          <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                            <Phone className="size-3 shrink-0" />
+                            <span className="truncate">{lead.phone_number || '—'}</span>
+                          </p>
+                          {lead.email ? (
+                            <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                              <Mail className="size-3 shrink-0" />
+                              <span className="truncate">{lead.email}</span>
+                            </p>
+                          ) : null}
+                        </div>
+                        <StatusBadge
+                          status={lead.status_name ?? lead.status}
+                          className="max-w-[9rem] shrink-0"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        City
+                      </p>
+                      <p className="truncate font-medium">{lead.city || '—'}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Platform
+                      </p>
+                      <PlatformBadge platform={lead.platform} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Source
+                      </p>
+                      <p className="truncate font-medium">{resolveSourceName(lead, sources)}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Lead Date
+                      </p>
+                      <p className="truncate font-medium">{formatExportDate(lead.lead_date)}</p>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Start Project
+                      </p>
+                      <p className="truncate font-medium">
+                        {formatProjectTimeline(lead.start_your_project)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {lead.remarks ? (
+                    <p className="line-clamp-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                      {lead.remarks}
+                    </p>
+                  ) : null}
+                </article>
+              ))}
+              </div>
+
+              <div className="hidden min-w-0 overflow-x-auto lg:block">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/70">
@@ -469,14 +555,14 @@ export function ReportsPage() {
                       <TableCell>
                         <StatusBadge
                           status={lead.status_name ?? lead.status}
-                          subStatus={lead.status_sub_name}
                         />
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
