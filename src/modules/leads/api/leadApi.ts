@@ -17,6 +17,7 @@ export interface LeadsQueryParams {
   search?: string
   source_id?: string
   status?: string
+  status_id?: string | number
 }
 
 export interface PaginatedLeadsResponse {
@@ -164,6 +165,9 @@ export const leadApi = {
     }
     if (params.status && params.status !== 'all') {
       query.status = params.status
+    }
+    if (params.status_id !== undefined && String(params.status_id) !== 'all') {
+      query.status_id = params.status_id
     }
     const res = await apiClient.get('/lead-data', { params: query })
     const result = extractPaginatedLeads(res.data)

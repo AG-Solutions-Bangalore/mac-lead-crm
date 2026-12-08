@@ -96,13 +96,10 @@ export function ReportsPage() {
       return
     }
     try {
-      const selectedStatusName =
-        statuses.find((statusOption) => String(statusOption.id) === selectedStatus)
-          ?.status_name ?? ''
       const rows = await reportMutation.mutateAsync({
         from_date: from,
         to_date: to,
-        status: selectedStatus === 'all' ? '' : selectedStatusName,
+        status: selectedStatus === 'all' ? '' : selectedStatus,
       })
       setReportRows(rows)
     } catch {
@@ -453,6 +450,12 @@ export function ReportsPage() {
                         {formatProjectTimeline(lead.start_your_project)}
                       </p>
                     </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Sub-status
+                      </p>
+                      <p className="truncate font-medium">{lead.status_sub_name || '—'}</p>
+                    </div>
                   </div>
 
                   {lead.remarks ? (
@@ -469,15 +472,16 @@ export function ReportsPage() {
                 <TableHeader>
                   <TableRow className="bg-muted/70">
                     <TableHead className="w-[4%] text-center">#</TableHead>
-                    <TableHead className="w-[13%]">Full Name</TableHead>
-                    <TableHead className="w-[11%]">Phone</TableHead>
-                    <TableHead className="w-[14%]">Email</TableHead>
+                    <TableHead className="w-[12%]">Full Name</TableHead>
+                    <TableHead className="w-[10%]">Phone</TableHead>
+                    <TableHead className="w-[13%]">Email</TableHead>
                     <TableHead className="w-[7%]">City</TableHead>
                     <TableHead className="w-[8%]">Platform</TableHead>
-                    <TableHead className="w-[11%]">Source</TableHead>
-                    <TableHead className="w-[10%]">Start Project</TableHead>
-                    <TableHead className="w-[10%]">Lead Date</TableHead>
-                    <TableHead className="w-[12%]">Status</TableHead>
+                    <TableHead className="w-[10%]">Source</TableHead>
+                    <TableHead className="w-[9%]">Start Project</TableHead>
+                    <TableHead className="w-[9%]">Lead Date</TableHead>
+                    <TableHead className="w-[9%]">Status</TableHead>
+                    <TableHead className="w-[9%]">Sub-status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -560,6 +564,9 @@ export function ReportsPage() {
                           status={lead.status_name ?? lead.status}
                           className="max-w-full"
                         />
+                      </TableCell>
+                      <TableCell className="truncate text-xs text-muted-foreground">
+                        {lead.status_sub_name || '—'}
                       </TableCell>
                     </TableRow>
                   ))}

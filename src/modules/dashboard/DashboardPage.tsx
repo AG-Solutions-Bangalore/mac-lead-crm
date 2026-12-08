@@ -89,8 +89,6 @@ export function DashboardPage() {
   const { data: dashboard } = useDashboardQuery()
   const { data: sources = [] } = useActiveSourcesQuery()
   const { data: statuses = [] } = useActiveStatusesQuery()
-  const activeStatusName =
-    statuses.find((status) => String(status.id) === activeStatus)?.status_name
   const {
     data: leadsData,
     isLoading,
@@ -98,7 +96,7 @@ export function DashboardPage() {
   } = useLeadsQuery({
     page: 1,
     per_page: viewMode === 'kanban' ? 50 : 10,
-    status: activeStatus === 'All' ? undefined : activeStatusName,
+    status_id: activeStatus === 'All' ? undefined : activeStatus,
     source_id: appliedSource,
     search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
   })
@@ -168,7 +166,7 @@ export function DashboardPage() {
         statuses.find((status) => String(status.id) === activeStatus)?.status_name ??
         'All Statuses',
       query: {
-        status: activeStatus === 'All' ? undefined : activeStatusName,
+        status_id: activeStatus === 'All' ? undefined : activeStatus,
         source_id: appliedSource,
         search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
       },

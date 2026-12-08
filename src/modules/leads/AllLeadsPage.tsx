@@ -186,7 +186,7 @@ export function AllLeadsPage() {
     page,
     search: effectiveSearch,
     source_id: appliedSource,
-    status: appliedStatus === 'all' ? undefined : appliedStatusName,
+    status_id: appliedStatus === 'all' ? undefined : appliedStatus,
   })
   const leads = leadsData?.items ?? EMPTY_LEADS
   const totalLeads = leadsData?.total ?? leads.length
@@ -241,7 +241,7 @@ export function AllLeadsPage() {
       query: {
         search: resolveSourceSearchQuery(appliedSource, appliedSearch, sources),
         source_id: appliedSource,
-        status: appliedStatus === 'all' ? undefined : appliedStatusName,
+        status_id: appliedStatus === 'all' ? undefined : appliedStatus,
       },
     })
     if (count > 0) {

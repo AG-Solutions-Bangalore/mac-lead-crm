@@ -909,7 +909,7 @@ export async function exportServerLeads({
             per_page: 1000,
             search: query?.search,
             source_id: query?.source_id,
-            status: query?.status,
+            status_id: query?.status_id,
           })
         ).items
 
