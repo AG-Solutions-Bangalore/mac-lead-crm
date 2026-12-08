@@ -30,11 +30,16 @@ export function LeadKanbanBoard({
 
   return (
     <div
+      style={
+        columns.length > 1
+          ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }
+          : undefined
+      }
       className={cn(
         'p-4',
         columns.length === 1
           ? 'grid grid-cols-1'
-          : 'flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-4 xl:grid xl:grid-cols-5 xl:overflow-visible xl:pb-4',
+          : 'flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-4 xl:grid xl:overflow-visible xl:pb-4',
       )}
     >
       {columns.map((statusCol) => {
@@ -49,7 +54,7 @@ export function LeadKanbanBoard({
               'flex flex-col rounded-xl border border-border bg-muted/40',
               columns.length === 1
                 ? 'w-full'
-                : 'w-[285px] shrink-0 snap-start xl:w-auto',
+                : 'w-[285px] shrink-0 snap-start xl:min-w-0 xl:w-auto',
             )}
           >
             {/* Column Header */}
