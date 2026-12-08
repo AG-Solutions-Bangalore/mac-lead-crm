@@ -40,13 +40,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   Table,
   TableBody,
@@ -61,7 +55,6 @@ import { CUSTOM_EXCEL_FORMAT_URL } from '@/config/base-url'
 import { getAvatarToneClass } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/modules/leads/components/LeadBadges'
-import { buildSourceItemsMap } from '@/modules/leads/lib/lead-summary'
 import { LeadDetailDialog } from '@/modules/leads/components/LeadDetailDialog'
 import {
   useActiveSourcesQuery,
@@ -104,7 +97,10 @@ export function AddLeadsPage() {
   const activeTab = searchParams.get('tab') === 'bulk' ? 'bulk' : 'manual'
 
   const { data: sources = [] } = useActiveSourcesQuery()
-  const sourceItems = buildSourceItemsMap(sources)
+  const sourceOptions = sources.map((s) => ({
+    value: String(s.id),
+    label: s.source_name ?? s.name ?? s.title ?? `Source ${s.id}`,
+  }))
   const { data: leadsData } = useLeadsQuery({ page: 1 })
   const leads = leadsData?.items ?? []
 
@@ -339,28 +335,15 @@ export function AddLeadsPage() {
                         <span>Lead Source</span>
                         <span className="text-destructive">*</span>
                       </Label>
-                      <Select
-                        items={sourceItems}
+                      <SearchableSelect
+                        items={sourceOptions}
                         value={sourceId}
                         onValueChange={(val) => setSourceId(val ?? '')}
-                      >
-                        <SelectTrigger className="h-10! w-full bg-card">
-                          <span className="inline-flex items-center gap-2">
-                            <Layers className="size-4 shrink-0 text-primary" />
-                            <SelectValue placeholder="Select Source" />
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sources.map((s) => (
-                            <SelectItem key={String(s.id)} value={String(s.id)}>
-                              {s.source_name ??
-                                s.name ??
-                                s.title ??
-                                `Source ${s.id}`}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        placeholder="Select Source"
+                        searchPlaceholder="Search sources..."
+                        icon={<Layers className="size-4 shrink-0 text-primary" />}
+                        triggerClassName="h-10!"
+                      />
                     </div>
 
                     <div className="space-y-1.5">
@@ -774,28 +757,15 @@ export function AddLeadsPage() {
                       <span>Lead Source</span>
                       <span className="text-destructive">*</span>
                     </Label>
-                    <Select
-                      items={sourceItems}
+                    <SearchableSelect
+                      items={sourceOptions}
                       value={bulkSourceId}
                       onValueChange={(val) => setBulkSourceId(val ?? '')}
-                    >
-                      <SelectTrigger className="h-10! w-full bg-card">
-                        <span className="inline-flex items-center gap-2">
-                          <Layers className="size-4 shrink-0 text-primary" />
-                          <SelectValue placeholder="Select Source" />
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sources.map((s) => (
-                          <SelectItem key={String(s.id)} value={String(s.id)}>
-                            {s.source_name ??
-                              s.name ??
-                              s.title ??
-                              `Source ${s.id}`}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder="Select Source"
+                      searchPlaceholder="Search sources..."
+                      icon={<Layers className="size-4 shrink-0 text-primary" />}
+                      triggerClassName="h-10!"
+                    />
                   </div>
 
                   {/* Drag & Drop Dropzone */}
