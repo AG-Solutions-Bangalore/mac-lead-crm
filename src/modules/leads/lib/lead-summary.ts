@@ -51,14 +51,30 @@ export function getStatusCount(
 }
 
 export interface LeadFollowUpEntry {
+  id: string
   dateTime: string
+  dateFormatted: string
+  timeFormatted: string
   userName: string
   followup: string
   status: string
   subStatus: string
+  sortKey: string
 }
 
-/** Normalizes follow-up history into the fields shown in the lead detail dialog. */
+function formatFollowUpTime(rawTime?: unknown): string {
+  if (typeof rawTime !== 'string' || !rawTime.trim()) return ''
+  const parts = rawTime.trim().split(':')
+  if (parts.length < 2) return rawTime.trim()
+  const hours = Number(parts[0])
+  const minutes = parts[1]
+  if (Number.isNaN(hours)) return rawTime.trim()
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const hour12 = hours % 12 || 12
+  return `${String(hour12).padStart(2, '0')}:${minutes} ${period}`
+}
+
+/** Normalizes follow-up history (sorted newest first) for the lead timeline panel. */
 export function getFollowUpEntries(
   value: unknown,
   statuses: ActiveStatus[] = [],
@@ -67,54 +83,77 @@ export function getFollowUpEntries(
   if (typeof value === 'string' && value.trim()) {
     return [
       {
+        id: 'legacy-note',
         dateTime: '—',
+        dateFormatted: '—',
+        timeFormatted: '',
         userName: '—',
         followup: value.trim(),
-        status: '—',
-        subStatus: '—',
+        status: 'Pending',
+        subStatus: '',
+        sortKey: '',
       },
     ]
   }
   if (!Array.isArray(value)) return []
 
-  return value.flatMap((item) => {
+  const entries = value.flatMap((item, index): LeadFollowUpEntry[] => {
     if (!item || typeof item !== 'object') return []
     const record = item as Record<string, unknown>
-    const date = record.followup_date ?? record.date
-    const time = record.followup_time ?? record.time
+    const rawDate = typeof (record.followup_date ?? record.date) === 'string'
+      ? String(record.followup_date ?? record.date).trim()
+      : ''
+    const rawTime = typeof (record.followup_time ?? record.time) === 'string'
+      ? String(record.followup_time ?? record.time).trim()
+      : ''
     const statusId = record.followup_status_id
     const subStatusId = record.followup_status_sub_id
     const statusName =
       (typeof record.followup_status_name === 'string' &&
         record.followup_status_name.trim()) ||
       statuses.find((status) => String(status.id) === String(statusId))?.status_name ||
-      (statusId !== null && statusId !== undefined ? `Status #${statusId}` : '—')
+      (statusId !== null && statusId !== undefined ? `Status #${statusId}` : 'Pending')
     const subStatusName =
       (typeof record.followup_status_sub_name === 'string' &&
         record.followup_status_sub_name.trim()) ||
       subStatuses.find((subStatus) => String(subStatus.id) === String(subStatusId))
         ?.status_sub_name ||
-      (subStatusId !== null && subStatusId !== undefined
+      (subStatusId !== null &&
+      subStatusId !== undefined &&
+      String(subStatusId) !== '0'
         ? `Sub-status #${subStatusId}`
-        : '—')
-    const dateTime = [
-      typeof date === 'string' ? formatDateDDMMYYYY(date) : '',
-      typeof time === 'string' ? time : '',
-    ]
+        : '')
+    const dateFormatted = rawDate ? formatDateDDMMYYYY(rawDate) : '—'
+    const timeFormatted = formatFollowUpTime(rawTime)
+    const dateTime = [dateFormatted !== '—' ? dateFormatted : '', timeFormatted]
       .filter(Boolean)
-      .join(' / ') || '—'
+      .join(' • ') || '—'
     const followup =
       (typeof record.followup === 'string' && record.followup.trim()) ||
       (typeof record.note === 'string' && record.note.trim()) ||
       (typeof record.remarks === 'string' && record.remarks.trim()) ||
-      '—'
+      'Status updated'
     const userName =
       (typeof record.user_name === 'string' && record.user_name.trim()) ||
       (typeof record.userName === 'string' && record.userName.trim()) ||
       '—'
 
-    return [{ dateTime, userName, followup, status: statusName, subStatus: subStatusName }]
+    return [
+      {
+        id: String(record.id ?? index),
+        dateTime,
+        dateFormatted,
+        timeFormatted,
+        userName,
+        followup,
+        status: statusName,
+        subStatus: subStatusName,
+        sortKey: `${rawDate} ${rawTime}`.trim(),
+      },
+    ]
   })
+
+  return entries.sort((a, b) => b.sortKey.localeCompare(a.sortKey))
 }
 
 export function resolveSourceName(
